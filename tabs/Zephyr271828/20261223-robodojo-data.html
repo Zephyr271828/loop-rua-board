@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../assets/board.css">
+<style>
+  .bars { display: grid; gap: 6px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; }
+  .bar { display: grid; grid-template-columns: 88px minmax(0, 1fr) 56px; gap: 10px; align-items: center; font-size: 13px; }
+  .bar .k { font-family: var(--f-mono); color: var(--muted); white-space: nowrap; }
+  .bar .v { font-family: var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+  .bar .track { height: 14px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+</style>
+</head>
+<body class="tab">
+<div class="doc">
+  <h1>RoboDojo 轨迹数据：setup 与结果</h1>
+  <p class="lede">老师模型在 RoboDojo 训练 layout 上跑出 25,770 条成功轨迹，验证后共 <b>11.0 亿监督 token</b>，5 个能力 split 之间相差不到 1.6%。做成 SFT 数据后是 49,382 条序列、34.4 亿 token（含图像），已全部公开在 HF。截至 2026-12-23，rollout 已停。</p>
+
+  <h2>Setup</h2>
+  <div class="tbl"><table>
+    <tbody>
+      <tr><td>任务</td><td>RoboDojo，49 个任务，5 个能力 split：Generalization、Long-Horizon、Memory、Open、Precision。只跑训练 layout（老师成功率不为 0 的），测试 layout 留作评测。</td></tr>
+      <tr><td>老师</td><td>Qwen3.8-Flash-Next（FP8，vLLM），<code>reasoning_effort=xhigh</code>，每次调用 <code>max_tokens=16384</code>。所有机器、所有 campaign 用同一套设置。</td></tr>
+      <tr><td>Agent 与仿真</td><td>HexaShell agent，SAM3 做感知，Isaac Sim 6.1 仿真；HarnessLoopGDN 采集器负责调度、打包 shard、上传。</td></tr>
+      <tr><td>机器</td><td>NYU Shanghai 节点：8× RTX 6000 Ada 跑仿真，老师在另一台 8× H20 上（两个 TP4 副本）。Modal：两台 8× H200，每台老师 TP2 占 2 卡，SAM3 和 18–24 个 simulator 在其余 6 卡上，每天重启一次。</td></tr>
+      <tr><td>验证</td><td>HLGDN validator：只收成功的 episode，每次被接受的老师调用记录精确的 prompt token 与 completion token。每次（重）启动后检查 shard 里的设置（xhigh、16384、SAM3 在线），设置不对的数据整批删掉（12-14 删过一次约 1,700 条没开 SAM3 的 episode）。</td></tr>
+      <tr><td>存储</td><td>HF 公开数据集 <a href="https://huggingface.co/datasets/Zephyr271828/loop-rua-robodojo-rollouts">Zephyr271828/loop-rua-robodojo-rollouts</a>：30,319 个 shard，1.23 TB（原始轨迹含视频 + 验证后的样本）。</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>采集结果</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>机器</th><th>跑了什么</th><th>验证后监督 token</th><th>有效 episode</th><th>尝试</th><th>成功率</th></tr></thead>
+    <tbody>
+      <tr><td>NYU Shanghai（8× RTX 6000 Ada）</td><td>全部 split</td><td class="num">624.7M</td><td class="num">15,730</td><td class="num">23,270</td><td class="num">67.7%</td></tr>
+      <tr><td>Modal n1（8× H200）</td><td>非 Generalization 的 4 个 split，补落后的</td><td class="num">237.2M</td><td class="num">5,363</td><td class="num">12,402</td><td class="num">43.4%</td></tr>
+      <tr><td>Modal n0（8× H200）</td><td>Generalization</td><td class="num">228.4M</td><td class="num">4,290</td><td class="num">9,273</td><td class="num">46.4%</td></tr>
+      <tr><td>早期实验</td><td>调试期</td><td class="num">9.0M</td><td class="num">329</td><td class="num">426</td><td class="num">77.5%</td></tr>
+      <tr><td><b>合计</b></td><td></td><td class="num"><b>1,099.4M</b></td><td class="num"><b>25,712</b></td><td class="num"><b>45,371</b></td><td class="num"><b>56.8%</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">截至 2026-12-23 05:44 UTC；验证后的样本全部已在 HF。不同机器跑的 split 不同，成功率不能直接比：Modal 两台后期专门补成功率低、token 落后的 split。</p>
+
+  <div class="tbl"><table>
+    <thead><tr><th>split</th><th>验证后监督 token</th><th>和最多的差</th></tr></thead>
+    <tbody>
+      <tr><td>Long-Horizon</td><td class="num">221.7M</td><td class="num">0</td></tr>
+      <tr><td>Memory</td><td class="num">221.0M</td><td class="num">−0.7M</td></tr>
+      <tr><td>Generalization</td><td class="num">220.1M</td><td class="num">−1.6M</td></tr>
+      <tr><td>Precision</td><td class="num">218.5M</td><td class="num">−3.2M</td></tr>
+      <tr><td>Open</td><td class="num">218.1M</td><td class="num">−3.6M</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">目标是每个 split 一样多；按每个 task 的有效样本数把 campaign 的 token 分到 split 上（估计值）。最大差 3.6M，占一个 split 的 1.6%。</p>
+
+  <h2>做成 SFT 数据</h2>
+  <p>一条 episode 里老师的调用一个接一个延续（每次的 prompt = 上一次的 prompt + completion），所以一条 episode 拼成一条序列，里面每次被接受的调用的 completion 都算 loss；接不上的调用另起一条序列，超过 128K 的尾部丢掉。每 200 条 episode 取 1 条做验证集。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>split</th><th>episode</th><th>序列</th><th>token（含图像）</th><th>监督 token</th><th>图像</th></tr></thead>
+    <tbody>
+      <tr><td>Long-Horizon</td><td class="num">4,666</td><td class="num">10,820</td><td class="num">823.9M</td><td class="num">217.8M</td><td class="num">174,805</td></tr>
+      <tr><td>Precision</td><td class="num">4,094</td><td class="num">9,012</td><td class="num">746.2M</td><td class="num">238.5M</td><td class="num">142,422</td></tr>
+      <tr><td>Memory</td><td class="num">6,616</td><td class="num">11,622</td><td class="num">658.9M</td><td class="num">177.1M</td><td class="num">158,062</td></tr>
+      <tr><td>Open</td><td class="num">6,093</td><td class="num">10,400</td><td class="num">626.9M</td><td class="num">195.9M</td><td class="num">145,300</td></tr>
+      <tr><td>Generalization</td><td class="num">3,735</td><td class="num">7,528</td><td class="num">584.5M</td><td class="num">196.5M</td><td class="num">110,616</td></tr>
+      <tr><td><b>合计</b></td><td class="num"><b>25,204</b></td><td class="num"><b>49,382</b></td><td class="num"><b>3,440.4M</b></td><td class="num"><b>1,025.7M</b></td><td class="num"><b>731,205</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">2026-12-22 05:20 UTC 的快照，27B SFT 用的就是这一份。监督 token 占 29.8%，其余是 prompt 里的观察和图像。split 之间监督 token 接近，但序列 token 差得多：Long-Horizon 的 episode 更长，图像更多。</p>
+
+  <h3>序列长度：token 落在哪个长度区间</h3>
+  <div class="bars" id="lenbars"></div>
+  <p class="note">按 token 计（长序列权重大）。序列长度中位数 68K，p90 116K，p99 131K；72% 的 token 在 64K 以上的序列里，所以训练时每个 micro-batch 只放一条序列。</p>
+
+  <h3>任务分布很偏</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>任务</th><th>episode</th><th>token</th></tr></thead>
+    <tbody>
+      <tr><td>最多</td><td>play_tic_tac_toe</td><td class="num">1,771</td><td class="num">97.2M</td></tr>
+      <tr><td></td><td>stack_blocks_by_language</td><td class="num">1,578</td><td class="num">61.2M</td></tr>
+      <tr><td></td><td>press_by_number</td><td class="num">1,505</td><td class="num">29.0M</td></tr>
+      <tr><td>最少</td><td>play_stacking_toy</td><td class="num">4</td><td class="num">1.6M</td></tr>
+      <tr><td></td><td>hang_mugs</td><td class="num">3</td><td class="num">0.7M</td></tr>
+      <tr><td></td><td>pick_from_conveyor_by_image</td><td class="num">1</td><td class="num">0.5M</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">49 个任务都有数据，但老师成功率差别很大：容易的任务攒了上千条，难的只有个位数。按 split 配平，没有按任务配平。</p>
+</div>
+<script>
+// token share by sequence length (SFT snapshot, 3,440.4M tokens)
+const buckets = [["0–16K", 6.0], ["16–32K", 170.5], ["32–48K", 326.0], ["48–64K", 465.0], ["64–96K", 1271.4], ["96–128K", 1201.5]];
+const total = buckets.reduce((s, b) => s + b[1], 0), max = Math.max(...buckets.map(b => b[1]));
+const box = document.getElementById("lenbars");
+for (const [k, v] of buckets) {
+  const row = document.createElement("div"); row.className = "bar";
+  row.title = `${k}: ${v.toFixed(1)}M token`;
+  row.innerHTML = `<span class="k"></span><div class="track"><div class="fill"></div></div><span class="v"></span>`;
+  row.querySelector(".k").textContent = k;
+  row.querySelector(".fill").style.width = `${(v / max * 100).toFixed(1)}%`;
+  row.querySelector(".v").textContent = `${(v / total * 100).toFixed(1)}%`;
+  box.append(row);
+}
+</script>
+</body>
+</html>
