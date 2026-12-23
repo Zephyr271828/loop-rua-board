@@ -98,6 +98,9 @@ async function show() {
 (async () => {
   try {
     tabs = await (await fetch(`tabs.json?t=${Date.now()}`)).json();
+    // chronological, oldest first, by the YYYYMMDD at the start of each tab's file name (stable for the same day)
+    const day = t => (t.file.split("/").pop().match(/^(\d{8})/) || [, "99999999"])[1];
+    tabs = tabs.map((t, i) => [t, i]).sort((a, b) => day(a[0]).localeCompare(day(b[0])) || a[1] - b[1]).map(x => x[0]);
   } catch {
     document.getElementById("content").replaceChildren(el("p", "empty", "读不到 tabs.json"));
     return;
