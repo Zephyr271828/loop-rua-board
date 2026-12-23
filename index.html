@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loop-rua board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --panel: #ffffff; --fg: #1d1d1b; --muted: #6b6a64; --line: #e4e1d8;
+  --accent: #2f5d50; --accent-soft: #e6efe9; --code: #f3f1ea;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151614; --panel: #1c1d1a; --fg: #e9e7e0; --muted: #9b998f; --line: #33342f;
+          --accent: #8cc3ad; --accent-soft: #24302b; --code: #23241f; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 15px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+.bar { max-width: 980px; margin: 0 auto; padding: 14px max(16px, env(safe-area-inset-left)) 0; }
+.title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.title h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.title .rule { color: var(--muted); font-size: 13px; }
+nav { display: flex; gap: 4px; overflow-x: auto; margin-top: 10px; }
+nav a { padding: 8px 14px; border-radius: 8px 8px 0 0; color: var(--muted); text-decoration: none; white-space: nowrap;
+        font-weight: 500; border: 1px solid transparent; border-bottom: none; }
+nav a:hover { color: var(--fg); }
+nav a[aria-current="page"] { color: var(--accent); background: var(--bg); border-color: var(--line);
+                             margin-bottom: -1px; }
+main { max-width: 980px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-left)) 64px; }
+.meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+.meta a { color: var(--accent); }
+.meta .owner { background: var(--accent-soft); color: var(--accent); padding: 1px 8px; border-radius: 999px; }
+article { max-width: 72ch; min-width: 0; }
+article h1 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 12px; text-wrap: balance; }
+article h2 { font-size: 19px; margin: 28px 0 8px; text-wrap: balance; }
+article h3 { font-size: 16px; margin: 22px 0 6px; }
+article a { color: var(--accent); }
+article code { font: 13px/1.5 "JetBrains Mono", ui-monospace, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+article pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+article pre code { background: none; padding: 0; }
+article table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; font-size: 14px; }
+article th, article td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+article th { background: var(--code); font-weight: 600; }
+article td { font-variant-numeric: tabular-nums; }
+article img { max-width: 100%; }
+article blockquote { margin: 0; padding: 2px 14px; border-left: 3px solid var(--line); color: var(--muted); }
+.empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="title">
+      <h1>loop-rua board</h1>
+      <span class="rule">One tab per person. Edit only your own tab (<a href="https://github.com/Zephyr271828/loop-rua-board/blob/main/AGENTS.md">AGENTS.md</a>).</span>
+    </div>
+    <nav id="tabs" aria-label="Tabs"></nav>
+  </div>
+</header>
+<main>
+  <div class="meta" id="meta"></div>
+  <article id="content"><p class="empty">Loading…</p></article>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+const REPO = "Zephyr271828/loop-rua-board";
+let tabs = [];
+const el = (tag, props = {}, text) => { const e = Object.assign(document.createElement(tag), props); if (text != null) e.textContent = text; return e; };
+
+async function lastCommit(file) {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/commits?path=${encodeURIComponent(file)}&per_page=1`);
+    if (!r.ok) return null;
+    const [c] = await r.json();
+    return c ? { date: new Date(c.commit.committer.date), who: c.author ? c.author.login : c.commit.author.name } : null;
+  } catch { return null; }
+}
+
+async function show() {
+  const key = decodeURIComponent(location.hash.slice(1));
+  const tab = tabs.find(t => t.owner === key) || tabs[0];
+  if (!tab) return;
+  document.querySelectorAll("#tabs a").forEach(a => a.dataset.owner === tab.owner ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  document.title = `${tab.name} · loop-rua board`;
+  const content = document.getElementById("content"), meta = document.getElementById("meta");
+  meta.replaceChildren(el("span", { className: "owner" }, `owner @${tab.owner}`),
+                       Object.assign(el("a", { href: `https://github.com/${REPO}/blob/main/${tab.file}` }, "source on GitHub")));
+  try {
+    const r = await fetch(`${tab.file}?t=${Date.now()}`);
+    if (!r.ok) throw new Error(r.status);
+    content.innerHTML = DOMPurify.sanitize(marked.parse(await r.text()));
+  } catch (e) {
+    content.replaceChildren(el("p", { className: "empty" }, `Could not load ${tab.file} (${e.message}).`));
+  }
+  const c = await lastCommit(tab.file);
+  if (c) meta.append(el("span", {}, `updated ${c.date.toISOString().slice(0, 16).replace("T", " ")} UTC by ${c.who}`));
+}
+
+(async () => {
+  try {
+    tabs = await (await fetch(`tabs.json?t=${Date.now()}`)).json();
+  } catch {
+    document.getElementById("content").replaceChildren(el("p", { className: "empty" }, "Could not load tabs.json."));
+    return;
+  }
+  const nav = document.getElementById("tabs");
+  for (const t of tabs) {
+    const a = el("a", { href: `#${encodeURIComponent(t.owner)}` }, t.name);
+    a.dataset.owner = t.owner;
+    nav.append(a);
+  }
+  window.addEventListener("hashchange", show);
+  show();
+})();
+</script>
+</body>
+</html>
