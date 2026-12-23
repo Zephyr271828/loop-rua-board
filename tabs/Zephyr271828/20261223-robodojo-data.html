@@ -87,6 +87,43 @@
     </tbody>
   </table></div>
   <p class="note">49 个任务都有数据，但老师成功率差别很大：容易的任务攒了上千条，难的只有个位数。按 split 配平，没有按任务配平。</p>
+
+  <h2>坏模式：成功轨迹里也很多</h2>
+  <p>12-18 抽了 501 条 episode 细看（当时全量 17,822 次尝试、11,812 次成功）。老师常常犹豫、空转、反复试同一个够不着的位置；成功轨迹也不例外。合作者对比过：更强的老师（GPT-6.3-astra）更果断，用少得多的轮次完成同样的任务。</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>成功</th><th>失败：撞 100 轮上限</th><th>失败：自称完成但判错</th><th>失败：episode 结束</th></tr></thead>
+    <tbody>
+      <tr><td>episode 数</td><td class="num">349</td><td class="num">44</td><td class="num">76</td><td class="num">31</td></tr>
+      <tr><td>平均轮数</td><td class="num">43.1</td><td class="num">100</td><td class="num">72.1</td><td class="num">61.8</td></tr>
+      <tr><td>报错的 cell</td><td class="num">8.5%</td><td class="num">7.0%</td><td class="num">6.5%</td><td class="num">7.9%</td></tr>
+      <tr><td>不移动机器人的 cell</td><td class="num">56.8%</td><td class="num">57.4%</td><td class="num">61.9%</td><td class="num">59.1%</td></tr>
+      <tr><td>每条推理字数</td><td class="num">2.18 万</td><td class="num">6.07 万</td><td class="num">6.23 万</td><td class="num">5.98 万</td></tr>
+      <tr><td>"hmm" / 千字</td><td class="num">6.0</td><td class="num">7.0</td><td class="num">6.5</td><td class="num">6.4</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">cell = 老师一轮写的一段代码。失败轨迹本来就不进训练数据；全量失败里约 43% 是"自称完成但没做成"，约 40% 是撞 100 轮上限。</p>
+  <ul>
+    <li><b>空转</b>：成功轨迹里 57% 的 cell 不移动机器人（只看图、测量）；91% 的 episode 有连续 ≥4 个不动的 cell，最长空转段中位 7、p90 12。</li>
+    <li><b>反复试够不着的位置</b>：26% 的 goto 请求被拒，38% 的 episode 被拒 ≥5 次。</li>
+    <li><b>API 用错</b>：约 8% 的 cell 报错，常见如 <code>Spot.x</code>（应为 <code>.xyz</code>）、<code>measure</code> 参数写错。</li>
+    <li><b>同一任务轮数差很多</b>：general_pickup 最少 / 中位 / 最多 6 / 16 / 61 轮，solve_equation 13 / 26 / 88，pour_balls 13 / 46 / 66。</li>
+    <li><b>犹豫词分不开好坏</b>：hmm / wait / actually 在成功和失败里频率差不多，不能靠关键词过滤。</li>
+    <li><b>只按"成功"筛会留下冗长轨迹</b>：一个简单的规则 mask（报错 cell + 完全重复的 cell + 空转段里第 2 个之后的 cell）就覆盖了 30.7% 的 cell。</li>
+  </ul>
+
+  <h2>可能的清洗方法</h2>
+  <p>原则：优先用老师自己生成的内容做选择和 mask，不用外部模型改写推理。下面都还没做，27B SFT 用的是未清洗的数据，正好当对照。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>优先级</th><th>方法</th><th>做法</th><th>风险 / 代价</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>选最短的成功轨迹</td><td>每个初始状态有多个 repeat（r0、r1…），只留轮数最少的成功那条</td><td>没有漂移，数据量会降；难任务本来就少，可能只剩一条</td></tr>
+      <tr><td class="num">2</td><td>mask，不删</td><td>报错 cell、完全重复的 cell、长空转段里的冗余轮次 loss 权重设 0，上下文保留（同 CaPtain、MiniMax-M4）</td><td>离线脚本，只写 mask 文件；约 30% 的 cell 不再训练</td></tr>
+      <tr><td class="num">3</td><td>按任务配平</td><td>每个任务的 episode 设上限（如 tic-tac-toe 这类上千条的下采样），少数任务上采样或补采</td><td>上采样个位数的任务容易过拟合；补采要老师算力</td></tr>
+      <tr><td class="num">4</td><td>老师自己重生成推理</td><td>固定动作和观测前缀，让老师在 xhigh 下重采这一轮推理，要求写出同样的 code</td><td>占老师产能；推理和动作仍然对得上</td></tr>
+      <tr><td class="num">5</td><td>外部模型改写推理（如 TurboRUA）</td><td>对 CoT 做最小改动压缩，用 PPL 检查有没有漂移</td><td>PPL 只挡得住文风变化：删掉犹豫通常让 PPL 更低，单侧阈值几乎总能过；改写模型看过整条轨迹，压缩后的推理会比当时的观测更"笃定"（事后信息泄漏）；删掉的推理可能正是后面 code 的依据。要用就看双侧、逐 token 的 NLL</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">相关工作：PEAR-Go（RL 阶段压推理长度）、TurboRUA（改写 CoT，监督 token −57%）、Fast-RUA（提示老师写简洁推理）、Robo-MOPD（SFT 后 on-policy 蒸馏）、MiniMax-M4 与 CaPtain（问题轮次 mask），以及"只留成功轨迹会偏向长轨迹"的提醒（A Few Teacher Steps）。清洗后按 split 重新统计剩多少 token，再决定要不要补采。</p>
 </div>
 <script>
 // token share by sequence length (SFT snapshot, 3,440.4M tokens)
