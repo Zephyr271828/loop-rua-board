@@ -1,9 +1,9 @@
-# loop-rua board
+# Loop-RUA board
 
-A shared board for the loop-rua collaborators: one tab per person, edited by each person (or their coding agent,
-any brand) in this repo and published at **https://zephyr271828.github.io/loop-rua-board/**.
+The loop-rua collaborators' shared board, published at **https://zephyr271828.github.io/loop-rua-board/**: a left
+sidebar of topic tabs, each owned by one person (name under the title), edited by that person or their coding agent
+(any brand) in this repo. Rules: [AGENTS.md](AGENTS.md) - edit only your own tabs, push to main right after each edit.
 
-- Tabs: `tabs/<github login>.md`, listed in `tabs.json` (order = tab order).
-- Rules (read by Codex, Cursor, Claude Code, Gemini CLI, ...): [AGENTS.md](AGENTS.md). In short: edit only your own tab.
-- The site is `index.html`: it reads `tabs.json` and renders each tab's Markdown in the browser; a push updates it
-  within a minute or two. No build step.
+- `tabs.json`: the tabs in sidebar order (`id`, `title`, `sub`, `owner`, `name`, `file`).
+- `tabs/<login>/*.html`: each tab is its own HTML page (scripts, charts, animations), from `tabs/_template.html`.
+- `assets/board.css`: the shared style sheet every tab links (tokens, type, tables, callouts; light and dark); `index.html`: the board (no build step, a push is live in a minute or two).

@@ -1,0 +1,51 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
+/* Shared look of the Loop-RUA board (tokens, type, tables, callouts). Tab pages (.html) link this file:
+   <link rel="stylesheet" href="../../assets/board.css"> and wrap their content in <div class="doc">. */
+
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --fg: #1b2029; --muted: #5d6675; --rule: #d8dce4;
+  --accent: #2b4f9e; --accent-soft: #e4eaf6; --bit: #b4462b;
+  --warn: #93600f; --warn-soft: #f5ecd9; --good: #2c7a3f; --good-soft: #e1f0e4;
+  --f-display: "Noto Serif SC", "Songti SC", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12151b; --panel: #1a1e26; --fg: #e2e6ee; --muted: #98a1b1; --rule: #2c323e;
+    --accent: #8aa9ee; --accent-soft: #1e2840; --bit: #ec8e72; --warn: #e2ac5c; --warn-soft: #33291a;
+    --good: #7cc98d; --good-soft: #1b3122; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.7; }
+a { color: var(--accent); }
+img { max-width: 100%; }
+/* tab content (Markdown or an HTML fragment) */
+.doc { display: grid; gap: 14px; min-width: 0; }
+.doc h1 { font-family: var(--f-display); font-size: clamp(26px, 5vw, 34px); line-height: 1.25; margin: 0; text-wrap: balance; }
+.doc h2 { font-family: var(--f-display); font-size: 21px; margin: 22px 0 0; text-wrap: balance; }
+.doc h3 { font-size: 15px; font-weight: 500; color: var(--muted); margin: 8px 0 0; }
+.doc p { margin: 0; max-width: 68ch; }
+.doc h1 + p, .doc .lede { color: var(--muted); font-size: 16px; }
+.doc ul, .doc ol { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; max-width: 70ch; }
+.doc code { font-family: var(--f-mono); font-size: .88em; }
+.doc pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 0; }
+.doc blockquote, .doc .callout { margin: 0; border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 12px 16px; border-radius: 0 6px 6px 0; display: grid; gap: 6px; }
+.doc .note { color: var(--muted); font-size: 13.5px; }
+.doc .state { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 8px; border-radius: 999px; color: var(--muted); border: 1px solid var(--rule); white-space: nowrap; }
+.doc .state.doing { color: var(--warn); border-color: var(--warn); }
+.doc .state.done { color: var(--good); border-color: var(--good); background: var(--good-soft); }
+.doc .tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); }
+.doc table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.doc th, .doc td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.doc th { font-weight: 500; color: var(--muted); font-size: 12.5px; background: var(--bg); white-space: nowrap; }
+.doc tr:last-child td { border-bottom: 0; }
+.doc td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc td.up { color: var(--good); background: var(--good-soft); font-weight: 500; }
+.doc td.down { color: var(--bit); }
+.doc hr { border: 0; border-top: 1px solid var(--rule); margin: 8px 0; }
+.empty { color: var(--muted); }
+
+/* inside a tab page (iframe): no page margin, the board supplies it */
+body.tab { margin: 0; background: var(--bg); }

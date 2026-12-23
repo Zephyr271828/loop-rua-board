@@ -1,4 +1,3 @@
 [
-  {"file": "tabs/Zephyr271828.md", "name": "Yufeng", "owner": "Zephyr271828"},
-  {"file": "tabs/EugeneLYC.md", "name": "yucheng", "owner": "EugeneLYC"}
+  {"id": "board-guide", "title": "看板怎么用", "sub": "12-23 · 加 tab · HTML 动画示例", "owner": "Zephyr271828", "name": "Yufeng", "file": "tabs/Zephyr271828/20261223-board-guide.html"}
 ]

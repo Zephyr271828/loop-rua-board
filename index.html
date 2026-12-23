@@ -1,76 +1,60 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>loop-rua board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loop-RUA 协作看板</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/board.css">
 <style>
-:root {
-  --bg: #fbfaf7; --panel: #ffffff; --fg: #1d1d1b; --muted: #6b6a64; --line: #e4e1d8;
-  --accent: #2f5d50; --accent-soft: #e6efe9; --code: #f3f1ea;
-  color-scheme: light;
+/* Layout: left sidebar of tabs (each owned by one person), one reading column - as the Loop-RUA 实验记录 artifact. */
+.shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 36px; max-width: 1120px; margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); padding-block: 32px 72px; }
+.side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; display: grid; gap: 14px; }
+.brand { font-family: var(--f-display); font-size: 16px; line-height: 1.35; }
+.sub { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); letter-spacing: .03em; }
+.side nav { display: grid; gap: 2px; }
+.side button { font: inherit; font-size: 14px; line-height: 1.5; text-align: left; background: none; border: 0; border-left: 2px solid var(--rule);
+  color: var(--muted); padding: 7px 12px; cursor: pointer; display: grid; gap: 1px; }
+.side button small { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.side button .who { font-family: var(--f-body); font-size: 11.5px; color: var(--accent); font-weight: 500; }
+.side button[aria-selected="true"] { color: var(--fg); border-left-color: var(--accent); background: var(--accent-soft); font-weight: 500; }
+.side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panes { min-width: 0; }
+.wrap { display: grid; gap: 22px; min-width: 0; max-width: 840px; }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 56px; }
+  .side { position: static; }
+  .side nav { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
+  .side button { border-left: 0; border-bottom: 2px solid var(--rule); }
+  .side button[aria-selected="true"] { border-bottom-color: var(--accent); }
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #151614; --panel: #1c1d1a; --fg: #e9e7e0; --muted: #9b998f; --line: #33342f;
-          --accent: #8cc3ad; --accent-soft: #24302b; --code: #23241f; color-scheme: dark; }
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg);
-       font: 15px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
-header { border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
-.bar { max-width: 980px; margin: 0 auto; padding: 14px max(16px, env(safe-area-inset-left)) 0; }
-.title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.title h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
-.title .rule { color: var(--muted); font-size: 13px; }
-nav { display: flex; gap: 4px; overflow-x: auto; margin-top: 10px; }
-nav a { padding: 8px 14px; border-radius: 8px 8px 0 0; color: var(--muted); text-decoration: none; white-space: nowrap;
-        font-weight: 500; border: 1px solid transparent; border-bottom: none; }
-nav a:hover { color: var(--fg); }
-nav a[aria-current="page"] { color: var(--accent); background: var(--bg); border-color: var(--line);
-                             margin-bottom: -1px; }
-main { max-width: 980px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-left)) 64px; }
-.meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 18px; }
-.meta a { color: var(--accent); }
-.meta .owner { background: var(--accent-soft); color: var(--accent); padding: 1px 8px; border-radius: 999px; }
-article { max-width: 72ch; min-width: 0; }
-article h1 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 12px; text-wrap: balance; }
-article h2 { font-size: 19px; margin: 28px 0 8px; text-wrap: balance; }
-article h3 { font-size: 16px; margin: 22px 0 6px; }
-article a { color: var(--accent); }
-article code { font: 13px/1.5 "JetBrains Mono", ui-monospace, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; }
-article pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
-article pre code { background: none; padding: 0; }
-article table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; font-size: 14px; }
-article th, article td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-article th { background: var(--code); font-weight: 600; }
-article td { font-variant-numeric: tabular-nums; }
-article img { max-width: 100%; }
-article blockquote { margin: 0; padding: 2px 14px; border-left: 3px solid var(--line); color: var(--muted); }
-.empty { color: var(--muted); }
+.addr { font-family: var(--f-mono); font-size: 13px; color: var(--muted); letter-spacing: .04em; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.addr b { color: var(--accent); font-weight: 500; }
+.addr a { color: var(--muted); }
+iframe.tabframe { width: 100%; border: 0; display: block; min-height: 200px; }
 </style>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <div class="title">
-      <h1>loop-rua board</h1>
-      <span class="rule">One tab per person. Edit only your own tab (<a href="https://github.com/Zephyr271828/loop-rua-board/blob/main/AGENTS.md">AGENTS.md</a>).</span>
-    </div>
-    <nav id="tabs" aria-label="Tabs"></nav>
-  </div>
-</header>
-<main>
-  <div class="meta" id="meta"></div>
-  <article id="content"><p class="empty">Loading…</p></article>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<div class="shell">
+<aside class="side">
+  <div class="brand">Loop-RUA 协作看板</div>
+  <div class="sub">每个 tab 归一个人 · 只改自己的（<a href="https://github.com/Zephyr271828/loop-rua-board/blob/main/AGENTS.md">AGENTS.md</a>）</div>
+  <nav role="tablist" aria-label="页面" id="tabs"></nav>
+</aside>
+<div class="panes">
+  <main class="wrap" role="tabpanel" id="pane">
+    <div class="addr" id="meta"></div>
+    <div class="doc" id="content"><p class="empty">载入中…</p></div>
+  </main>
+</div>
+</div>
 <script>
 const REPO = "Zephyr271828/loop-rua-board";
 let tabs = [];
-const el = (tag, props = {}, text) => { const e = Object.assign(document.createElement(tag), props); if (text != null) e.textContent = text; return e; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 async function lastCommit(file) {
   try {
@@ -83,36 +67,49 @@ async function lastCommit(file) {
 
 async function show() {
   const key = decodeURIComponent(location.hash.slice(1));
-  const tab = tabs.find(t => t.owner === key) || tabs[0];
+  const tab = tabs.find(t => t.id === key) || tabs[0];
   if (!tab) return;
-  document.querySelectorAll("#tabs a").forEach(a => a.dataset.owner === tab.owner ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  document.title = `${tab.name} · loop-rua board`;
-  const content = document.getElementById("content"), meta = document.getElementById("meta");
-  meta.replaceChildren(el("span", { className: "owner" }, `owner @${tab.owner}`),
-                       Object.assign(el("a", { href: `https://github.com/${REPO}/blob/main/${tab.file}` }, "source on GitHub")));
+  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(b.dataset.id === tab.id));
+  document.title = `${tab.title} · Loop-RUA 协作看板`;
+  const meta = document.getElementById("meta"), content = document.getElementById("content");
+  const owner = el("span"); owner.append(el("b", null, tab.name), ` @${tab.owner}`);
+  const src = el("a", null, "源文件"); src.href = `https://github.com/${REPO}/blob/main/${tab.file}`;
+  meta.replaceChildren(owner, src);
   try {
-    const r = await fetch(`${tab.file}?t=${Date.now()}`);
+    const r = await fetch(`${tab.file}?t=${Date.now()}`, { method: "HEAD" });
     if (!r.ok) throw new Error(r.status);
-    content.innerHTML = DOMPurify.sanitize(marked.parse(await r.text()));
+    // an HTML tab is its own page (scripts, charts, animations), shown in a same-origin frame sized to its content
+    const f = el("iframe", "tabframe"); f.src = `${tab.file}?t=${Date.now()}`; f.title = tab.title;
+    content.replaceChildren(f);
+    f.addEventListener("load", () => {
+      const doc = f.contentDocument;
+      const fit = () => { f.style.height = doc.documentElement.scrollHeight + "px"; };
+      fit(); new ResizeObserver(fit).observe(doc.body);
+      for (const a of doc.querySelectorAll("a[href^='http']")) a.target = "_blank";
+    });
+
   } catch (e) {
-    content.replaceChildren(el("p", { className: "empty" }, `Could not load ${tab.file} (${e.message}).`));
+    content.replaceChildren(el("p", "empty", `读不到 ${tab.file}（${e.message}）`));
   }
   const c = await lastCommit(tab.file);
-  if (c) meta.append(el("span", {}, `updated ${c.date.toISOString().slice(0, 16).replace("T", " ")} UTC by ${c.who}`));
+  if (c) meta.append(el("span", null, `更新 ${c.date.toISOString().slice(0, 16).replace("T", " ")} UTC · ${c.who}`));
 }
 
 (async () => {
   try {
     tabs = await (await fetch(`tabs.json?t=${Date.now()}`)).json();
   } catch {
-    document.getElementById("content").replaceChildren(el("p", { className: "empty" }, "Could not load tabs.json."));
+    document.getElementById("content").replaceChildren(el("p", "empty", "读不到 tabs.json"));
     return;
   }
   const nav = document.getElementById("tabs");
   for (const t of tabs) {
-    const a = el("a", { href: `#${encodeURIComponent(t.owner)}` }, t.name);
-    a.dataset.owner = t.owner;
-    nav.append(a);
+    const b = el("button");
+    b.type = "button"; b.setAttribute("role", "tab"); b.dataset.id = t.id;
+    b.append(t.title, el("span", "who", t.name));
+    if (t.sub) b.append(el("small", null, t.sub));
+    b.addEventListener("click", () => { location.hash = t.id; });
+    nav.append(b);
   }
   window.addEventListener("hashchange", show);
   show();
