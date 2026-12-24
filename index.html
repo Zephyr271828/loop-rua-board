@@ -74,7 +74,11 @@ async function lastCommit(file) {
   } catch { return null; }
 }
 
-const topics = new Set(["模型架构", "数据生成", "推理加速"]);
+const topics = new Set(["data", "model arch", "harness", "inference", "misc"]);
+const legacyTags = new Map([
+  ["模型架构", "model arch"], ["数据生成", "data"], ["数据清洗", "data"],
+  ["推理加速", "inference"], ["看板使用", "misc"]
+]);
 let current, revision = 0;
 function filterBy(tag) {
   const url = new URL(location.href);
@@ -89,7 +93,7 @@ function filterBy(tag) {
 
 async function show() {
   const requested = new URLSearchParams(location.search).get("tag");
-  const tag = topics.has(requested) ? requested : "";
+  const tag = topics.has(requested) ? requested : legacyTags.get(requested) || "";
   for (const b of document.querySelectorAll("#filters button"))
     b.setAttribute("aria-pressed", String(b.dataset.tag === tag));
   const visible = tabs.filter(t => !tag || t.tags.includes(tag));
@@ -147,7 +151,7 @@ async function show() {
   }
   const nav = document.getElementById("tabs");
   for (const t of tabs) {
-    t.tags = [...new Set((Array.isArray(t.tags) ? t.tags : []).filter(x => typeof x === "string").map(x => x.trim()).filter(Boolean))];
+    t.tags = [...new Set((Array.isArray(t.tags) ? t.tags : []).filter(x => typeof x === "string").map(x => x.trim()).map(x => legacyTags.get(x) || x).filter(Boolean))];
     t.tags.forEach(tag => topics.add(tag));
     const b = el("button");
     b.type = "button"; b.setAttribute("role", "tab"); b.dataset.id = t.id;

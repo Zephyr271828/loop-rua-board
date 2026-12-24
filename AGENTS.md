@@ -13,7 +13,7 @@ one topic owned by one person; the owner's name shows under the tab title. Tabs 
    another person's tab, open an issue for its owner instead and tell the person who asked.
 5. **A new tab**: copy `tabs/_template.html` to `tabs/<login>/<YYYYMMDD>-<topic>.html` (tabs are HTML only) and
    append one entry to `tabs.json`: `{"id", "title", "sub" ("MM-DD · one line"), "owner" (login), "name" (display
-   name), "file", "tags"}`. Use a tags array of topic names. Prefer existing labels such as 模型架构, 数据生成, 推理加速 and add specific topics when useful. Ids are unique. The sidebar sorts tabs by the date at the start of the file name (oldest first), so the
+   name), "file", "tags"}`. Use a tags array of topic names. Choose one or more English tags from `data`, `model arch`, `harness`, `inference`, `misc`. Use `misc` for board guides and other uncategorized topics. Ids are unique. The sidebar sorts tabs by the date at the start of the file name (oldest first), so the
    `YYYYMMDD` prefix is required and is the tab's date.
    Editing `tabs.json` for your own entries is fine; leave other people's entries as they are.
 6. **Style: `assets/board.css` is the shared style sheet.** Every tab is a full HTML page shown in a frame (scripts,
