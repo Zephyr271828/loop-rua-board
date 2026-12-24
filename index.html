@@ -21,6 +21,14 @@
 .side button .who { font-family: var(--f-body); font-size: 11.5px; color: var(--accent); font-weight: 500; }
 .side button[aria-selected="true"] { color: var(--fg); border-left-color: var(--accent); background: var(--accent-soft); font-weight: 500; }
 .side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#tabs button[hidden] { display: none; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters button { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 9px; border: 1px solid var(--rule); border-radius: 16px; }
+.filters button:hover { border-color: var(--accent); }
+.filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.filters span { font: 11px var(--f-mono); }
+.topics { color: var(--accent); font-size: 11.5px; overflow-wrap: anywhere; }
+@media (min-width: 761px) { .side { max-height: calc(100dvh - 48px); overflow-y: auto; padding: 4px; } }
 .panes { min-width: 0; }
 .wrap { display: grid; gap: 22px; min-width: 0; max-width: 840px; }
 @media (max-width: 760px) {
@@ -42,6 +50,7 @@ iframe.tabframe { width: 100%; border: 0; display: block; min-height: 200px; }
 <aside class="side">
   <div class="brand">Loop-RUA 协作看板</div>
   <div class="sub">每个 tab 归一个人 · 只改自己的（<a href="https://github.com/Zephyr271828/loop-rua-board/blob/main/AGENTS.md">AGENTS.md</a>）</div>
+  <div class="filters" id="filters" role="group" aria-label="按主题筛选"></div>
   <nav role="tablist" aria-label="页面" id="tabs"></nav>
 </aside>
 <div class="panes">
@@ -65,11 +74,40 @@ async function lastCommit(file) {
   } catch { return null; }
 }
 
+const topics = new Set(["模型架构", "数据生成", "推理加速"]);
+let current, revision = 0;
+function filterBy(tag) {
+  const url = new URL(location.href);
+  if (tag) url.searchParams.set("tag", tag);
+  else url.searchParams.delete("tag");
+  const matches = t => !tag || t.tags.includes(tag);
+  const next = current && matches(current) ? current : tabs.find(matches);
+  url.hash = next?.id || "";
+  if (url.href !== location.href) history.pushState(null, "", url);
+  show();
+}
+
 async function show() {
+  const requested = new URLSearchParams(location.search).get("tag");
+  const tag = topics.has(requested) ? requested : "";
+  for (const b of document.querySelectorAll("#filters button"))
+    b.setAttribute("aria-pressed", String(b.dataset.tag === tag));
+  const visible = tabs.filter(t => !tag || t.tags.includes(tag));
   const key = decodeURIComponent(location.hash.slice(1));
-  const tab = tabs.find(t => t.id === key) || tabs[0];
-  if (!tab) return;
-  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(b.dataset.id === tab.id));
+  const tab = visible.find(t => t.id === key) || visible[0];
+  for (const b of document.querySelectorAll("#tabs button")) {
+    b.hidden = !visible.some(t => t.id === b.dataset.id);
+    b.setAttribute("aria-selected", String(b.dataset.id === tab?.id));
+  }
+  if (tab && current === tab) return;
+  current = tab;
+  const request = ++revision;
+  if (!tab) {
+    document.title = tag + " · Loop-RUA 协作看板";
+    document.getElementById("meta").replaceChildren();
+    document.getElementById("content").replaceChildren(el("p", "empty", "「" + tag + "」还没有记录。选择「全部」查看其他主题。"));
+    return;
+  }
   document.title = `${tab.title} · Loop-RUA 协作看板`;
   const meta = document.getElementById("meta"), content = document.getElementById("content");
   const owner = el("span"); owner.append(el("b", null, tab.name), ` @${tab.owner}`);
@@ -77,6 +115,7 @@ async function show() {
   meta.replaceChildren(owner, src);
   try {
     const r = await fetch(`${tab.file}?t=${Date.now()}`, { method: "HEAD" });
+    if (request !== revision) return;
     if (!r.ok) throw new Error(r.status);
     // an HTML tab is its own page (scripts, charts, animations), shown in a same-origin frame sized to its content
     const f = el("iframe", "tabframe"); f.src = `${tab.file}?t=${Date.now()}`; f.title = tab.title;
@@ -89,10 +128,11 @@ async function show() {
     });
 
   } catch (e) {
+    if (request !== revision) return;
     content.replaceChildren(el("p", "empty", `读不到 ${tab.file}（${e.message}）`));
   }
   const c = await lastCommit(tab.file);
-  if (c) meta.append(el("span", null, `更新 ${c.date.toISOString().slice(0, 16).replace("T", " ")} UTC · ${c.who}`));
+  if (c && request === revision) meta.append(el("span", null, `更新 ${c.date.toISOString().slice(0, 16).replace("T", " ")} UTC · ${c.who}`));
 }
 
 (async () => {
@@ -107,13 +147,27 @@ async function show() {
   }
   const nav = document.getElementById("tabs");
   for (const t of tabs) {
+    t.tags = [...new Set((Array.isArray(t.tags) ? t.tags : []).filter(x => typeof x === "string").map(x => x.trim()).filter(Boolean))];
+    t.tags.forEach(tag => topics.add(tag));
     const b = el("button");
     b.type = "button"; b.setAttribute("role", "tab"); b.dataset.id = t.id;
     b.append(t.title, el("span", "who", t.name));
     if (t.sub) b.append(el("small", null, t.sub));
+    if (t.tags.length) b.append(el("span", "topics", t.tags.map(x => "#" + x).join("  ")));
     b.addEventListener("click", () => { location.hash = t.id; });
     nav.append(b);
   }
+  const filters = document.getElementById("filters");
+  for (const tag of ["", ...topics]) {
+    const count = tabs.filter(t => !tag || t.tags.includes(tag)).length;
+    const b = el("button", null, tag || "全部");
+    b.type = "button";
+    b.dataset.tag = tag;
+    b.append(el("span", null, count));
+    b.addEventListener("click", () => filterBy(tag));
+    filters.append(b);
+  }
+  window.addEventListener("popstate", show);
   window.addEventListener("hashchange", show);
   show();
 })();
