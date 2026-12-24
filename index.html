@@ -15,6 +15,12 @@
 .brand { font-family: var(--f-display); font-size: 16px; line-height: 1.35; }
 .sub { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); letter-spacing: .03em; }
 .side nav { display: grid; gap: 2px; }
+.week { display: grid; gap: 2px; align-content: start; }
+.week-list { display: grid; gap: 2px; }
+.week[hidden] { display: none; }
+.week-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--accent); padding: 10px 0 6px; }
+.week-title::after { content: ""; height: 1px; flex: 1; background: var(--rule); }
+.week-title small { font: 11px var(--f-mono); color: var(--muted); }
 .side button { font: inherit; font-size: 14px; line-height: 1.5; text-align: left; background: none; border: 0; border-left: 2px solid var(--rule);
   color: var(--muted); padding: 7px 12px; cursor: pointer; display: grid; gap: 1px; }
 .side button small { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
@@ -36,6 +42,8 @@
     padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 56px; }
   .side { position: static; }
   .side nav { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
+  .week-list { display: flex; }
+  .week-title { min-width: 160px; }
   .side button { border-left: 0; border-bottom: 2px solid var(--rule); }
   .side button[aria-selected="true"] { border-bottom-color: var(--accent); }
 }
@@ -103,6 +111,8 @@ async function show() {
     b.hidden = !visible.some(t => t.id === b.dataset.id);
     b.setAttribute("aria-selected", String(b.dataset.id === tab?.id));
   }
+  for (const group of document.querySelectorAll("#tabs .week"))
+    group.hidden = !group.querySelector("button:not([hidden])");
   if (tab && current === tab) return;
   current = tab;
   const request = ++revision;
@@ -139,6 +149,15 @@ async function show() {
   if (c && request === revision) meta.append(el("span", null, `更新 ${c.date.toISOString().slice(0, 16).replace("T", " ")} UTC · ${c.who}`));
 }
 
+const DAY = 86400000;
+function weekStart(file) {
+  const match = file.split("/").pop().match(/^(\d{4})(\d{2})(\d{2})/);
+  if (!match) return null;
+  const date = Date.UTC(+match[1], +match[2] - 1, +match[3]);
+  return date - ((new Date(date).getUTCDay() + 6) % 7) * DAY;
+}
+const monthDay = time => new Date(time).toISOString().slice(5, 10).replace("-", "/");
+
 (async () => {
   try {
     tabs = await (await fetch(`tabs.json?t=${Date.now()}`)).json();
@@ -150,7 +169,20 @@ async function show() {
     return;
   }
   const nav = document.getElementById("tabs");
+  const firstWeek = tabs.length && weekStart(tabs[0].file);
+  let previousWeek, list;
   for (const t of tabs) {
+    const start = weekStart(t.file);
+    if (start !== previousWeek) {
+      previousWeek = start;
+      const group = el("div", "week");
+      group.setAttribute("role", "presentation");
+      const heading = el("div", "week-title", start === null ? "日期未知" : `第 ${1 + (start - firstWeek) / (7 * DAY)} 周`);
+      if (start !== null) heading.append(el("small", null, `${monthDay(start)}–${monthDay(start + 6 * DAY)}`));
+      list = el("div", "week-list");
+      group.append(heading, list);
+      nav.append(group);
+    }
     t.tags = [...new Set((Array.isArray(t.tags) ? t.tags : []).filter(x => typeof x === "string").map(x => x.trim()).map(x => legacyTags.get(x) || x).filter(Boolean))];
     t.tags.forEach(tag => topics.add(tag));
     const b = el("button");
@@ -159,7 +191,7 @@ async function show() {
     if (t.sub) b.append(el("small", null, t.sub));
     if (t.tags.length) b.append(el("span", "topics", t.tags.map(x => "#" + x).join("  ")));
     b.addEventListener("click", () => { location.hash = t.id; });
-    nav.append(b);
+    list.append(b);
   }
   const filters = document.getElementById("filters");
   for (const tag of ["", ...topics]) {
