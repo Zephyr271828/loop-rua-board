@@ -20,7 +20,6 @@
 .week[hidden] { display: none; }
 .week-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--accent); padding: 10px 0 6px; }
 .week-title::after { content: ""; height: 1px; flex: 1; background: var(--rule); }
-.week-title small { font: 11px var(--f-mono); color: var(--muted); }
 .side button { font: inherit; font-size: 14px; line-height: 1.5; text-align: left; background: none; border: 0; border-left: 2px solid var(--rule);
   color: var(--muted); padding: 7px 12px; cursor: pointer; display: grid; gap: 1px; }
 .side button small { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
@@ -169,7 +168,6 @@ const monthDay = time => new Date(time).toISOString().slice(5, 10).replace("-", 
     return;
   }
   const nav = document.getElementById("tabs");
-  const firstWeek = tabs.length && weekStart(tabs[0].file);
   let previousWeek, list;
   for (const t of tabs) {
     const start = weekStart(t.file);
@@ -177,8 +175,7 @@ const monthDay = time => new Date(time).toISOString().slice(5, 10).replace("-", 
       previousWeek = start;
       const group = el("div", "week");
       group.setAttribute("role", "presentation");
-      const heading = el("div", "week-title", start === null ? "日期未知" : `第 ${1 + (start - firstWeek) / (7 * DAY)} 周`);
-      if (start !== null) heading.append(el("small", null, `${monthDay(start)}–${monthDay(start + 6 * DAY)}`));
+      const heading = el("div", "week-title", start === null ? "日期未知" : `${monthDay(start)}–${monthDay(start + 6 * DAY)}`);
       list = el("div", "week-list");
       group.append(heading, list);
       nav.append(group);
