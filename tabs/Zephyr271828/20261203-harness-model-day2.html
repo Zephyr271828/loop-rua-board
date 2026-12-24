@@ -5,18 +5,187 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Harness × Model · Day 2</title>
 <link rel="stylesheet" href="../../assets/board.css">
-<style>.page img { display:block; width:100%; border:1px solid var(--rule); border-radius:8px; }</style>
+<style>
+.doc {grid-template-columns:minmax(0,1fr);--blue:color-mix(in srgb,var(--accent) 36%,var(--panel))}
+.byline,.rank,.source {display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
+.byline {justify-content:space-between;flex-wrap:wrap}
+.rank {justify-content:space-between;font:12px var(--f-mono);letter-spacing:.04em}
+figure {margin:6px 0 0;padding:20px 22px;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
+.bars {display:grid;grid-template-columns:max-content 1fr auto auto;gap:14px;align-items:center;margin:20px 0;font-size:14px}
+.bars span {background:var(--bg);height:14px;border-radius:3px}
+.bars i {display:block;height:100%;background:color-mix(in srgb,var(--accent) 48%,var(--panel));border-radius:3px}
+.bars i.best {background:var(--accent)}
+.bars small,.bars strong {text-align:right;font:13px var(--f-mono)}
+.bars small {color:var(--muted)}
+.bars strong {font-weight:600}
+figcaption {border-top:1px solid var(--rule);padding-top:12px;font-size:14px}
+.doc .tbl {max-width:100%}
+.doc table {font-variant-numeric:tabular-nums;font-size:13px;line-height:1.45}
+.doc table :is(td,th) {padding:8px 10px;text-align:center}
+.doc table tr>:first-child {text-align:left}
+.doc tbody th {background:var(--panel);font-size:13px;color:var(--fg)}
+.doc .group th {background:var(--accent-soft);color:var(--accent);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+.doc .total>* {font-weight:700;background:var(--bg)}
+.doc td[data-score] {background:color-mix(in srgb,var(--blue) var(--s),var(--panel))}
+.doc td.gain {background:var(--accent-soft);color:var(--accent);font-weight:700}
+.doc td.loss {background:var(--warn-soft);color:var(--warn);font-weight:700}
+.doc .tbl th[scope=row] {position:sticky;left:0;box-shadow:1px 0 var(--rule)}
+.doc .tbl table {min-width:620px}
+.doc .tbl th[scope=row] {width:29%}
+.doc .tbl.oracle table {min-width:490px}
+.doc .tbl.oracle th[scope=row] {width:38%}
+.doc .tbl caption {text-align:left;padding:12px;font-weight:600}
+.doc p,.doc ul,.doc ol {max-width:76ch}
+.doc li+li {margin-top:5px}
+@media(max-width:540px){
+ figure {padding:14px 11px}
+ .bars {gap:12px 7px;font-size:12px}
+ .bars small,.bars strong,.rank {font-size:11px}
+ .doc .tbl th[scope=row] {width:116px;min-width:100px}
+ .doc table :is(td,th) {padding:7px 6px}
+}
+</style>
 </head>
 <body class="tab">
 <div class="doc">
 <h1>Harness × Model · Day 2</h1>
-<p class="lede">Shaoyi · 2026-12-03</p>
-<p><a href="assets/day2/harness-model-day2-report.pdf" target="_blank" rel="noopener">Open original PDF · 5 pages</a></p>
-<a class="page" href="assets/day2/page-1.png" target="_blank" rel="noopener"><img src="assets/day2/page-1.png" width="1260" alt="Page 1 · RoboDojo results for five models"></a>
-<a class="page" href="assets/day2/page-2.png" target="_blank" rel="noopener"><img src="assets/day2/page-2.png" width="1260" alt="Page 2 · Long-horizon and memory results"></a>
-<a class="page" href="assets/day2/page-3.png" target="_blank" rel="noopener"><img src="assets/day2/page-3.png" width="1260" alt="Page 3 · 3D measurement errors"></a>
-<a class="page" href="assets/day2/page-4.png" target="_blank" rel="noopener"><img src="assets/day2/page-4.png" width="1260" alt="Page 4 · Model-specific error attribution"></a>
-<a class="page" href="assets/day2/page-5.png" target="_blank" rel="noopener"><img src="assets/day2/page-5.png" width="1260" alt="Page 5 · Related work and next experiments"></a>
+<div class="byline"><span>Shaoyi · 3 December 2026</span><a href="assets/day2/harness-model-day2-report.pdf" target="_blank" rel="noopener">Original PDF ↗</a></div>
+<p class="lede">Astra 6.2 solved 93 of 102 RoboDojo layouts with HexaShell. The strongest open model, Flash-Next, solved 57 of 101.</p>
+<figure>
+<div class="rank"><span>ROBODOJO / HEXASHELL</span><span>Success rate</span></div>
+<div class="bars">
+<span style="background:none;height:auto">Astra 6.2</span><span><i class="best" style="width:91.18%"></i></span><small>93/102</small><strong>91.2%</strong>
+<span style="background:none;height:auto">Flash-Next</span><span><i class="" style="width:56.44%"></i></span><small>57/101</small><strong>56.4%</strong>
+<span style="background:none;height:auto">Qwen3.8-27B</span><span><i class="" style="width:40.20%"></i></span><small>41/102</small><strong>40.2%</strong>
+<span style="background:none;height:auto">Inkling-2-Mini</span><span><i class="" style="width:29.41%"></i></span><small>30/102</small><strong>29.4%</strong>
+<span style="background:none;height:auto">PEAR-Fast</span><span><i class="" style="width:26.47%"></i></span><small>27/102</small><strong>26.5%</strong>
+</div>
+<figcaption>PEAR-Fast solved 14 fewer layouts than its base model after RL for direct robot control. The PEAR paper reported no measurable drop on visual QA benchmarks.</figcaption>
+</figure>
+<h2>01　Performance across 34 tasks</h2>
+<p class="note">Each cell shows successes / evaluated layouts. Darker blue indicates a higher success rate. Qwen3.8-Flash-Next (180B) ran two layouts for “Pack objects into box” and three for every other task.</p>
+<div class="tbl " tabindex="0" role="region" aria-label="Task performance"><table><thead><tr><th scope="col">Task</th><th scope="col">Astra</th><th scope="col">27B</th><th scope="col">Flash-Next</th><th scope="col">PEAR-Fast</th><th scope="col">Inkling-2-Mini</th></tr></thead><tbody>
+<tr class="group"><th colspan="6">PRECISION</th></tr>
+<tr><th scope="row">Deposit coin</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Fasten screws</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Insert tubes</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Insert key</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="1/3" style="--s:33.33%">1/3</td></tr>
+<tr><th scope="row">Plug in charger</th><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="1/3" style="--s:33.33%">1/3</td></tr>
+<tr><th scope="row">Play xylophone</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td></tr>
+<tr><th scope="row">Pour balls into vase</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="1/3" style="--s:33.33%">1/3</td></tr>
+<tr><th scope="row">Build tower</th><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr class="total"><th scope="row">Precision avg.</th><td>22/24</td><td>8/24</td><td>13/24</td><td>7/24</td><td>6/24</td></tr>
+<tr class="group"><th colspan="6">GENERALIZATION</th></tr>
+<tr><th scope="row">Pack objects into box</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/2" style="--s:0.00%">0/2</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Pour liquid into cup</th><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="1/3" style="--s:33.33%">1/3</td></tr>
+<tr><th scope="row">Fold clothes</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Stack blocks</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="3/3" style="--s:100.00%">3/3</td></tr>
+<tr><th scope="row">Push T</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Stack bowls</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="1/3" style="--s:33.33%">1/3</td></tr>
+<tr><th scope="row">Hang mugs</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Store laptop and headphones</th><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Sweep blocks</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Arrange largest number</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Sort nesting dolls by size</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Make toast</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr class="total"><th scope="row">Generalization avg.</th><td>31/36</td><td>13/36</td><td>15/35</td><td>5/36</td><td>5/36</td></tr>
+<tr class="group"><th colspan="6">LONG-HORIZON</th></tr>
+<tr><th scope="row">Organize table</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Play tic-tac-toe</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="3/3" style="--s:100.00%">3/3</td></tr>
+<tr><th scope="row">Put bottles into dustbin</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="2/3" style="--s:66.67%">2/3</td></tr>
+<tr><th scope="row">Fill egg holder</th><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="2/3" style="--s:66.67%">2/3</td></tr>
+<tr><th scope="row">Fill pen holder</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Classify objects</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Play stacking toy</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Make kong</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr class="total"><th scope="row">Long-Horizon avg.</th><td>23/24</td><td>7/24</td><td>13/24</td><td>4/24</td><td>7/24</td></tr>
+<tr class="group"><th colspan="6">MEMORY</th></tr>
+<tr><th scope="row">Imitate sorting sequence</th><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="0/3" style="--s:0.00%">0/3</td></tr>
+<tr><th scope="row">Swap T</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="1/3" style="--s:33.33%">1/3</td></tr>
+<tr><th scope="row">Swap blocks</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="3/3" style="--s:100.00%">3/3</td></tr>
+<tr><th scope="row">Press by number</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="3/3" style="--s:100.00%">3/3</td></tr>
+<tr><th scope="row">Match and pick from conveyor</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="0/3" style="--s:0.00%">0/3</td><td data-score="2/3" style="--s:66.67%">2/3</td><td data-score="1/3" style="--s:33.33%">1/3</td><td data-score="2/3" style="--s:66.67%">2/3</td></tr>
+<tr><th scope="row">Cover blocks</th><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td><td data-score="3/3" style="--s:100.00%">3/3</td></tr>
+<tr class="total"><th scope="row">Memory avg.</th><td>17/18</td><td>13/18</td><td>16/18</td><td>11/18</td><td>12/18</td></tr>
+<tr class="total"><th scope="row">Overall</th><td>93/102</td><td>41/102</td><td>57/101</td><td>27/102</td><td>30/102</td></tr>
+</tbody></table></div>
+<h2>02　How much does 3D measurement matter?</h2>
+<p class="lede">Across the selected hard layouts, simulator geometry raised pooled success from <b>22/122 to 41/122</b>. Most of the gap between Astra and Qwen remained.</p>
+<p><b>Mask error.</b> SAM 3 can miss parts of the object or include background pixels.</p>
+<p><b>Approximation error.</b> HexaShell estimates object geometry from multiple camera masks. Even with exact masks, the inferred 3D shape can differ from the true shape.</p>
+<h3>Measurement error against simulator geometry</h3>
+<p class="note">Median / 90th percentile for 82 objects across 40 layouts. The last column covers all 261 objects. The approximation-only run used exact renderer masks.</p>
+<div class="tbl " tabindex="0" role="region" aria-label="Measurement error"><table><thead><tr><th scope="col">Error source</th><th scope="col">Center (mm)</th><th scope="col">Top (mm)</th><th scope="col">Size (mm)</th><th scope="col">Yaw</th><th scope="col">Center, all 261 (mm)</th></tr></thead><tbody>
+<tr><th scope="row">Mask + approximation</th><td>11 / 74</td><td>8 / 64</td><td>22 / 87</td><td>2° / 37°</td><td>—</td></tr>
+<tr><th scope="row">Approximation only</th><td>12 / 69</td><td>10 / 61</td><td>21 / 85</td><td>2° / 60°</td><td>12 / 65</td></tr>
+<tr><th scope="row">Oracle reference</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody></table></div>
+<h3>Paired reruns with a 3D oracle</h3>
+<p>The paired table covers 18 Astra layouts and 60 Qwen layouts. The report gives a separate pooled figure above for 122 evaluations.</p>
+<p class="note">Tasks are ordered by the largest gain for either model. Blue marks gains, amber marks losses, and a dash means no paired rerun.</p>
+<div class="tbl oracle" tabindex="0" role="region" aria-label="Paired reruns"><table><thead><tr><th></th><th colspan="2" scope="colgroup">Astra 6.2</th><th colspan="2" scope="colgroup">Qwen3.8-27B</th></tr><tr><th scope="col">Task</th><th scope="col">Vision</th><th scope="col">3D oracle</th><th scope="col">Vision</th><th scope="col">3D oracle</th></tr></thead><tbody>
+<tr class="group"><th colspan="5">IMPROVED WITH ORACLE</th></tr>
+<tr><th scope="row">Fill egg holder</th><td>2/3</td><td>2/3</td><td>0/3</td><td class="gain">2/3</td></tr>
+<tr><th scope="row">Play xylophone</th><td>—</td><td>—</td><td>1/3</td><td class="gain">3/3</td></tr>
+<tr><th scope="row">Pour liquid into cup</th><td>1/3</td><td class="gain">3/3</td><td>1/3</td><td>1/3</td></tr>
+<tr><th scope="row">Build tower</th><td>2/3</td><td class="gain">3/3</td><td>0/3</td><td class="gain">1/3</td></tr>
+<tr><th scope="row">Classify objects</th><td>—</td><td>—</td><td>1/3</td><td class="gain">2/3</td></tr>
+<tr><th scope="row">Fill pen holder</th><td>—</td><td>—</td><td>0/3</td><td class="gain">1/3</td></tr>
+<tr><th scope="row">Pack objects into box</th><td>—</td><td>—</td><td>0/3</td><td class="gain">1/3</td></tr>
+<tr><th scope="row">Plug in charger</th><td>2/3</td><td class="gain">3/3</td><td>0/3</td><td class="gain">1/3</td></tr>
+<tr class="group"><th colspan="5">NO IMPROVEMENT WITH ORACLE</th></tr>
+<tr><th scope="row">Deposit coin</th><td>—</td><td>—</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Fold clothes</th><td>—</td><td>—</td><td>1/3</td><td>1/3</td></tr>
+<tr><th scope="row">Hang mugs</th><td>—</td><td>—</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Imitate sorting sequence</th><td>2/3</td><td>2/3</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">Insert tubes</th><td>—</td><td>—</td><td>1/3</td><td>1/3</td></tr>
+<tr><th scope="row">Make kong</th><td>—</td><td>—</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Make toast</th><td>—</td><td>—</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Match and pick from conveyor</th><td>—</td><td>—</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Organize table</th><td>—</td><td>—</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Play stacking toy</th><td>—</td><td>—</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Store laptop and headphones</th><td>0/3</td><td>0/3</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Sweep blocks</th><td>—</td><td>—</td><td>0/3</td><td>0/3</td></tr>
+<tr><th scope="row">Insert key</th><td>—</td><td>—</td><td>1/3</td><td class="loss">0/3</td></tr>
+<tr class="total"><th scope="row">Overall</th><td>9/18</td><td class="gain">13/18</td><td>6/60</td><td class="gain">14/60</td></tr>
+</tbody></table></div>
+<h2>03　Where episodes ended</h2>
+<p class="lede">Open models used a median of 64–100 calls per episode, compared with 20 for Astra. They often ran out of turns or context. Only 1–6 episodes per model hit the simulation step limit.</p>
+<p>Shaoyi estimates that removing 3D measurement error closes only about one sixth of the gap between 27B and Astra.</p>
+<div class="tbl " tabindex="0" role="region" aria-label="Episode outcomes"><table><thead><tr><th scope="col">Episode ending</th><th scope="col">Astra</th><th scope="col">Flash-Next</th><th scope="col">27B</th><th scope="col">PEAR-Fast</th><th scope="col">Inkling</th></tr></thead><tbody>
+<tr class="total"><th scope="row">success</th><td>93</td><td>57</td><td>41</td><td>27</td><td>30</td></tr>
+<tr><th scope="row">100-turn reply limit</th><td>0</td><td>29</td><td>21</td><td>21</td><td>69</td></tr>
+<tr><th scope="row">context overflow (prompt > 262,144 tokens, HTTP 400)</th><td>0</td><td>0</td><td>16</td><td>15</td><td>0</td></tr>
+<tr><th scope="row">reply without a tool call</th><td>0</td><td>0</td><td>2</td><td>17</td><td>0</td></tr>
+<tr><th scope="row">agent finished: budget judged insufficient (no_budget)</th><td>4</td><td>4</td><td>9</td><td>9</td><td>0</td></tr>
+<tr><th scope="row">agent finished: accepted partial completion (keep_partial)</th><td>1</td><td>7</td><td>6</td><td>4</td><td>2</td></tr>
+<tr><th scope="row">agent finished: judged itself stuck (stuck)</th><td>1</td><td>0</td><td>2</td><td>3</td><td>0</td></tr>
+<tr><th scope="row">simulation step limit</th><td>3</td><td>4</td><td>5</td><td>6</td><td>1</td></tr>
+<tr class="total"><th scope="row">model calls per episode (median)</th><td>20</td><td>73</td><td>72</td><td>64</td><td>100</td></tr>
+</tbody></table></div>
+<p class="note">The first eight rows count episodes out of 102 per model, or 101 for Flash-Next. The last row reports median calls.</p>
+<ul>
+<li><b>Astra 6.2</b> stopped itself six times and hit the simulation step limit three times.</li>
+<li><b>Flash-Next</b> hit the reply limit in 29 of 44 failures.</li>
+<li><b>Qwen3.8-27B</b> hit the reply limit 21 times and overflowed the context window 16 times.</li>
+<li><b>PEAR-Fast</b> showed runaway reasoning. It reached the 32K output cap in 36 episodes and replied without a tool call in 17.</li>
+<li><b>Inkling-2-Mini</b> used short turns of about 700 tokens and hit the reply limit in 69 of 72 failures.</li>
+</ul>
+<h2>04　Next experiments</h2>
+<h3>Training Qwen 27B on teacher trajectories</h3>
+<p>Start with HexaShell on LIBERO with task skills disabled. Both Qwen3.8-Flash-Next (180B) and Qwen3.8-27B perform poorly in this setting.</p>
+<ol><li><b>Astra → Qwen 27B SFT.</b> Improve execution efficiency and reduce failures at the simulation step limit.</li>
+<li><b>Flash-Next 180B → Qwen 27B SFT.</b> Improve the planner’s ability to solve tasks.</li></ol>
+<h3>Harness design</h3>
+<p>Explore a text interface for robot interaction and a second design that lets the planner delegate difficult operations to dedicated tools.</p>
+<h3>Related work on robot agents</h3>
+<ul>
+<li><b>OpenETA</b> combines tools, memory and closed-loop execution in an agent harness.</li>
+<li><b>AgenticRoboRL</b> trains a Qwen planner with teacher SFT (Qwen3.8-27B) and multi-turn RL in a harness.</li>
+<li><b>RoboHarness-RL</b> uses an Astra teacher, Qwen SFT and harness-based GRPO.</li>
+<li><b>EmbodyAgent</b> combines teacher distillation, SFT and RL with Code-as-Policy.</li>
+<li><b>Neso</b> uses a Codex-based harness and direct on-policy RL (~1,000 H100-equivalent GPU-hours).</li>
+<li><b>PEAR</b> uses direct robot-control RL without a harness (~50,000 H100-equivalent GPU-hours).</li>
+</ul>
 </div>
 </body>
 </html>

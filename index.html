@@ -123,7 +123,7 @@ async function show() {
   }
   document.title = `${tab.title} · Loop-RUA 协作看板`;
   const meta = document.getElementById("meta"), content = document.getElementById("content");
-  const owner = el("span"); owner.append(el("b", null, tab.name), ` @${tab.owner}`);
+  const owner = el("span"); owner.append(el("b", null, tab.author || tab.name), tab.author ? ` · 维护 @${tab.owner}` : ` @${tab.owner}`);
   const src = el("a", null, "源文件"); src.href = `https://github.com/${REPO}/blob/main/${tab.file}`;
   meta.replaceChildren(owner, src);
   try {
@@ -184,7 +184,7 @@ const monthDay = time => new Date(time).toISOString().slice(5, 10).replace("-", 
     t.tags.forEach(tag => topics.add(tag));
     const b = el("button");
     b.type = "button"; b.setAttribute("role", "tab"); b.dataset.id = t.id;
-    b.append(t.title, el("span", "who", t.name));
+    b.append(t.title.replace(/Day (\d+)$/, "Day\u00a0$1"), el("span", "who", t.author || t.name));
     if (t.sub) b.append(el("small", null, t.sub));
     if (t.tags.length) b.append(el("span", "topics", t.tags.map(x => "#" + x).join("  ")));
     b.addEventListener("click", () => { location.hash = t.id; });
