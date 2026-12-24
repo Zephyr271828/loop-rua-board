@@ -48,6 +48,18 @@ button:focus-visible {outline:2px solid var(--accent)}
 #throughput strong:not(:first-child),#throughput strong:not(:first-child)+div,#throughput strong:not(:first-child)+div+span {margin-top:13px}
 #throughput .n {line-height:1.6}
 .doc small {color:var(--muted)}
+
+.plan {display:grid;grid-template-columns:auto 1fr;column-gap:16px;border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:0 18px}
+.plan article {grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline;padding:14px 0;row-gap:4px}
+.plan article+article {border-top:1px solid var(--rule)}
+.plan code {grid-row:1/3;align-self:start;color:var(--accent);padding-top:2px}
+.plan h3 {margin:0;color:var(--fg);display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;justify-content:space-between}
+.plan p {color:var(--muted);font-size:14px;grid-column:2}
+@media(max-width:560px){
+ .plan {padding:0 12px;column-gap:10px}
+ .plan code {grid-row:1}
+ .plan p {grid-column:1/-1}
+}
 </style>
 </head>
 <body class="tab">
@@ -63,6 +75,45 @@ button:focus-visible {outline:2px solid var(--accent)}
 <tr><td>8,192</td><td class="num">245.1 ms</td><td class="num">383.6 ms</td><td class="num">4.47 ms</td></tr>
 </tbody></table></div><p class="note">每种长度预热一次，计时 9 次，取中位输出速度后换算耗时。生成 1 个 token 的时间近似首 token 延迟，后续每个 token 的耗时按（32 个总耗时 − 1 个耗时）÷ 31 估算。</p>
 <p>从 Qwen3.5-0.8B 原版权重出发，循环层采用 identity 初始化。中间 12 层重复 3 轮，每轮 3 个 AttnRes 块，读取前 1 轮。这里测的是原始 PyTorch 读取实现，尚未加载 RoboDojo SFT 权重。</p>
+<h2 id="optimization">当前优化计划</h2>
+<p>优先缩短机械手单请求生成 32 个 token 的时间。固定 0.8B 模型的三轮循环结构，从 <code>base</code> 开始逐步叠加改动，每一步都和上一步、原始基线对比。前四步沿用 BF16，最后单独评估量化的影响。</p>
+<div class="plan">
+  <article>
+    <code>01 mix</code>
+    <h3>融合 AttnRes 读取 <span class="state done">单请求已测</span></h3>
+    <p>用一个 Triton 算子逐个读取残差来源，在线计算 softmax 和加权和，减少中间张量的读写。</p>
+  </article>
+  <article>
+    <code>02 cache</code>
+    <h3>预计算静态参数 <span class="state doing">下一项</span></h3>
+    <p>加载权重时算好固定的 key 偏置，并把归一化权重合入 query。检查逐 token 解码能否省下重复计算，尤其关注 1K 输入。</p>
+  </article>
+  <article>
+    <code>03 norm</code>
+    <h3>合并读取和 RMSNorm</h3>
+    <p>在循环层中，读取结果后直接完成归一化，减少一次中间结果写回和重新读取。分别记录首 token 和后续 token 的耗时。</p>
+  </article>
+  <article>
+    <code>04 native</code>
+    <h3>首尾层使用 vLLM 原生实现</h3>
+    <p>保留中间循环，前后各 6 层使用 vLLM 原生解码层，复用残差相加与归一化的融合实现，检查单请求延迟和大批量吞吐。</p>
+  </article>
+  <article>
+    <code>05 fp8</code>
+    <h3>评估 FP8 量化</h3>
+    <p>在 native 版本上开启 vLLM 逐张量在线量化。与 BF16 对比速度和输出偏差，再用训练后的模型复测 RoboDojo 成功率。</p>
+  </article>
+</div>
+<h3>首次对照 · 单请求生成 32 个 token</h3>
+<div class="tbl" role="region" aria-label="融合读取前后延迟" tabindex="0"><table>
+<thead><tr><th scope="col">输入 token</th><th scope="col" class="num">base</th><th scope="col" class="num">mix</th><th scope="col" class="num">耗时变化</th></tr></thead>
+<tbody>
+<tr><td>1,024</td><td class="num">197.1 ms</td><td class="num">199.3 ms</td><td class="num down">增加 1.2%</td></tr>
+<tr><td>8,192</td><td class="num">383.6 ms</td><td class="num">362.3 ms</td><td class="num up">降低 5.6%</td></tr>
+</tbody></table></div>
+<p class="note">融合读取的收益集中在长输入。8K 输入时首 token 约从 245.1 ms 降到 225.7 ms，解释了大部分时间节省。变化率按未取整的耗时计算。</p>
+<p><b>如何验证</b>　同卡、同权重、同负载，每个版本单独启动进程。除延迟和吞吐外，比较贪心生成的 token 和相同前缀上的对数概率。单独检查同一请求改变批大小后的复现性，避免和更换算子造成的舍入误差混淆。</p>
+<p class="note">拿到 RTX 5090 后将按同一协议复测，按显卡型号分开记录。</p>
 <div class="callout"><b>机械手部署还需要测什么？</b><p>当前只测随机文本输入下的模型生成。实际控制回路还包括摄像头采集、图像编码、通信和执行器响应，不能直接用这里的耗时推算控制频率。</p></div>
 <h2>并发与吞吐 · Qwen3.5 原版</h2>
 <p>每个请求输入 1,024 个 token，固定输出 512 个。单请求时 0.8B 达到 <b>423 token/s</b>，2B 为 <b>204 token/s</b>。增加并发可以提高整卡吞吐，也会拉长单个请求的等待时间。</p>
@@ -100,8 +151,7 @@ button:focus-visible {outline:2px solid var(--accent)}
 <tr><td>显存利用率设置</td><td>70%</td><td>85%</td></tr>
 <tr><td>预热</td><td>8 × 64、256 × 16（并发 × 输出）</td><td>每种负载 1 次</td></tr>
 <tr><td>计时次数</td><td>每组 3 次</td><td>短输出 9 次，其余 3 次</td></tr>
-</tbody></table></div><h2>后续更新</h2>
-<p>后续在相同负载下逐项加入 Triton 融合读取、静态量缓存、RMSNorm 融合、vLLM 原生首尾层和 FP8。同时记录单请求延迟、批量吞吐和数值一致性。拿到 RTX 5090 后另列同条件实测。</p>
+</tbody></table></div>
 <script>
 const stock=[[{"conc": 1, "e2e_s": 1.21, "out_tps": 423, "per_req_tps": 423.1}, {"conc": 8, "e2e_s": 1.67, "out_tps": 2448, "per_req_tps": 306.0}, {"conc": 32, "e2e_s": 2.75, "out_tps": 5964, "per_req_tps": 186.4}, {"conc": 64, "e2e_s": 4.47, "out_tps": 7325, "per_req_tps": 114.5}, {"conc": 128, "e2e_s": 7.87, "out_tps": 8326, "per_req_tps": 65.0}, {"conc": 256, "e2e_s": 15.29, "out_tps": 8575, "per_req_tps": 33.5}], [{"conc": 1, "e2e_s": 2.51, "out_tps": 204, "per_req_tps": 204.3}, {"conc": 8, "e2e_s": 3.2, "out_tps": 1280, "per_req_tps": 160.0}, {"conc": 32, "e2e_s": 4.86, "out_tps": 3374, "per_req_tps": 105.4}, {"conc": 64, "e2e_s": 7.02, "out_tps": 4668, "per_req_tps": 72.9}, {"conc": 128, "e2e_s": 11.8, "out_tps": 5556, "per_req_tps": 43.4}, {"conc": 256, "e2e_s": 22.32, "out_tps": 5871, "per_req_tps": 22.9}]];
 const metrics=[
