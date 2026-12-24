@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../assets/board.css">
+<title>RTX 6000 Ada 单卡推理</title>
+<style>
+.doc {grid-template-columns:minmax(0,1fr);--second:var(--good)}
+.doc h1 {line-height:1.3}
+.doc p {max-width:76ch}
+.doc h2 {margin-top:18px}
+.doc .tbl {max-width:100%}
+.doc table {font-variant-numeric:tabular-nums;line-height:1.55}
+.doc th {white-space:nowrap}
+.doc td.num {white-space:nowrap}
+.doc tr:last-child td {border-bottom:0}
+.doc .key {font-weight:500;color:var(--accent)}
+figure {margin:0;border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:18px 20px;min-width:0}
+figcaption,.tools,.legend {display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+figcaption {justify-content:space-between;font-weight:500;margin-bottom:14px}
+.legend {font-size:12px;color:var(--muted);font-weight:400}
+.legend span::before {content:"";display:inline-block;width:9px;height:9px;background:var(--accent);border-radius:2px;margin-right:6px}
+.legend span+span::before {background:var(--second)}
+.tools {gap:3px;background:var(--bg);padding:3px;border-radius:7px;width:fit-content}
+button {font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid transparent;border-radius:5px;padding:4px 9px;cursor:pointer}
+button[aria-pressed=true] {background:var(--panel);border-color:var(--rule);color:var(--accent);font-weight:500}
+button:focus-visible {outline:2px solid var(--accent)}
+.track {background:var(--bg);border-radius:3px;height:10px;overflow:hidden}
+.track i {height:100%;background:var(--accent);display:block;border-radius:3px}
+.track.alt i {background:var(--second)}
+.chart {display:grid;align-items:center;gap:14px 12px;font-size:13px}
+.n {font:12px var(--f-mono);white-space:nowrap;text-align:right}
+.stamp {color:var(--muted);font:12px var(--f-mono);letter-spacing:.025em}
+.doc .detail {font-size:13px;color:var(--muted);border-top:1px solid var(--rule);margin-top:16px;padding-top:10px}
+.doc a {text-underline-offset:3px}
+@media(max-width:550px){
+ figure {padding:13px 11px}
+ .doc th,.doc td {padding:7px 8px}
+ .chart {gap:12px 7px;font-size:12px}
+ .n {font-size:11px}
+ .doc table {font-size:13px}
+ .doc h1 {font-size:24px}
+}
+
+#throughput {grid-template-columns:34px 1fr 58px;row-gap:0;margin-top:10px}
+#throughput strong {grid-row:span 2;font:13px var(--f-mono)}
+#throughput strong:not(:first-child),#throughput strong:not(:first-child)+div,#throughput strong:not(:first-child)+div+span {margin-top:13px}
+#throughput .n {line-height:1.6}
+.doc small {color:var(--muted)}
+</style>
+</head>
+<body class="tab">
+<div class="doc">
+<div class="stamp">更新于 2026-12-24</div>
+<h1>RTX 6000 Ada 单卡推理</h1>
+<p class="lede">目前没有 RTX 5090 可用，因此暂用一张 <b>RTX 6000 Ada 48 GB</b> 测试。下列数字只代表这张卡，不能直接换算成 RTX 5090 的性能。</p>
+<h2>单请求延迟 · 0.8B Loop + AttnRes</h2>
+<p>输入 1,024 个 token 时，生成 32 个 token 约需 <b>197.1 ms</b>。输入增至 8,192 个 token 后，总耗时升至 <b>383.6 ms</b>，增加的时间主要花在首个 token 上。</p><div class="tbl" role="region" aria-label="单请求生成耗时" tabindex="0"><table>
+<thead><tr><th scope="col">输入 token</th><th scope="col" class="num">生成 1 个</th><th scope="col" class="num">生成 32 个</th><th scope="col" class="num">后续每个 token</th></tr></thead>
+<tbody>
+<tr><td>1,024</td><td class="num">60.4 ms</td><td class="num">197.1 ms</td><td class="num">4.41 ms</td></tr>
+<tr><td>8,192</td><td class="num">245.1 ms</td><td class="num">383.6 ms</td><td class="num">4.47 ms</td></tr>
+</tbody></table></div><p class="note">每种长度预热一次，计时 9 次，取中位输出速度后换算耗时。生成 1 个 token 的时间近似首 token 延迟，后续每个 token 的耗时按（32 个总耗时 − 1 个耗时）÷ 31 估算。</p>
+<p>从 Qwen3.5-0.8B 原版权重出发，循环层采用 identity 初始化。中间 12 层重复 3 轮，每轮 3 个 AttnRes 块，读取前 1 轮。这里测的是原始 PyTorch 读取实现，尚未加载 RoboDojo SFT 权重。</p>
+<div class="callout"><b>机械手部署还需要测什么？</b><p>当前只测随机文本输入下的模型生成。实际控制回路还包括摄像头采集、图像编码、通信和执行器响应，不能直接用这里的耗时推算控制频率。</p></div>
+<h2>并发与吞吐 · Qwen3.5 原版</h2>
+<p>每个请求输入 1,024 个 token，固定输出 512 个。单请求时 0.8B 达到 <b>423 token/s</b>，2B 为 <b>204 token/s</b>。增加并发可以提高整卡吞吐，也会拉长单个请求的等待时间。</p>
+<figure>
+<figcaption><div class="legend"><span>Qwen3.5-0.8B</span><span>Qwen3.5-2B</span></div><div id="modes" class="tools"><button aria-pressed="true">整卡吞吐</button><button aria-pressed="false">每请求速度</button><button aria-pressed="false">总耗时</button></div></figcaption>
+<div id="unit" class="stamp"></div>
+<div id="throughput" class="chart"></div>
+<p class="detail" id="reading" aria-live="polite"></p>
+</figure>
+<h3>原版模型的完整批次测量</h3><div class="tbl" role="region" aria-label="原版的吞吐区间和耗时" tabindex="0"><table>
+<thead><tr><th scope="col">并发</th><th scope="col" class="num">0.8B · token/s</th><th scope="col" class="num">2B · token/s</th><th scope="col" class="num">0.8B 耗时</th><th scope="col" class="num">2B 耗时</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="num">423 <small>(415–435)</small></td><td class="num">204 <small>(194–204)</small></td><td class="num">1.21 s</td><td class="num">2.51 s</td></tr>
+<tr><td>8</td><td class="num">2,448 <small>(2,445–2,450)</small></td><td class="num">1,280 <small>(1,236–1,283)</small></td><td class="num">1.67 s</td><td class="num">3.20 s</td></tr>
+<tr><td>32</td><td class="num">5,964 <small>(5,964–5,965)</small></td><td class="num">3,374 <small>(3,280–3,419)</small></td><td class="num">2.75 s</td><td class="num">4.86 s</td></tr>
+<tr><td>64</td><td class="num">7,325 <small>(7,066–7,508)</small></td><td class="num">4,668 <small>(4,662–4,722)</small></td><td class="num">4.47 s</td><td class="num">7.02 s</td></tr>
+<tr><td>128</td><td class="num">8,326 <small>(8,294–8,337)</small></td><td class="num">5,556 <small>(5,541–5,561)</small></td><td class="num">7.87 s</td><td class="num">11.80 s</td></tr>
+<tr><td>256</td><td class="num">8,575 <small>(8,550–8,579)</small></td><td class="num">5,871 <small>(5,834–5,876)</small></td><td class="num">15.29 s</td><td class="num">22.32 s</td></tr>
+</tbody></table></div><p class="note">表中为三次测试的中位数，括号内为最小值和最大值。整卡吞吐 = 并发数 × 每请求输出 token 数 ÷ 整批用时。计时从调用生成接口到全部输出返回，包含 prefill 和 decode，排除引擎启动与预热。</p>
+<h2>Loop + AttnRes 吞吐基线</h2><div class="tbl" role="region" aria-label="AttnRes 吞吐" tabindex="0"><table>
+<thead><tr><th scope="col">并发</th><th scope="col" class="num">输入</th><th scope="col" class="num">输出</th><th scope="col" class="num">整卡 token/s</th><th scope="col" class="num">整批耗时</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="num">1,024</td><td class="num">512</td><td class="num">222.82</td><td class="num">2.30 s</td></tr>
+<tr><td>64</td><td class="num">1,024</td><td class="num">512</td><td class="num">4,722.64</td><td class="num">6.94 s</td></tr>
+<tr><td>256</td><td class="num">1,024</td><td class="num">512</td><td class="num">5,804.40</td><td class="num">22.58 s</td></tr>
+<tr><td>16</td><td class="num">8,192</td><td class="num">64</td><td class="num">204.57</td><td class="num">5.01 s</td></tr>
+</tbody></table></div><p class="note">以上为 0.8B 循环模型单独测得的结果。两组运行的采样和引擎参数不同，不能仅凭吞吐差异判断 AttnRes 本身的开销。</p>
+<h2>复现实验</h2>
+<p>单卡 vLLM（0.34.0），BF16，关闭前缀缓存与多模态输入。使用随机 token，忽略 EOS，固定生成长度。每次检查输出 token 数，记录实际生成时间。</p><div class="tbl" role="region" aria-label="测量参数" tabindex="0"><table>
+<thead><tr><th scope="col">设置</th><th scope="col">Qwen3.5 原版</th><th scope="col">0.8B Loop + AttnRes</th></tr></thead>
+<tbody>
+<tr><td>输入随机种子</td><td>0</td><td>42</td></tr>
+<tr><td>采样温度</td><td>0.7</td><td>0（贪心）</td></tr>
+<tr><td>最大上下文（token）</td><td>2,048</td><td>16,384</td></tr>
+<tr><td>显存利用率设置</td><td>70%</td><td>85%</td></tr>
+<tr><td>预热</td><td>8 × 64、256 × 16（并发 × 输出）</td><td>每种负载 1 次</td></tr>
+<tr><td>计时次数</td><td>每组 3 次</td><td>短输出 9 次，其余 3 次</td></tr>
+</tbody></table></div><h2>后续更新</h2>
+<p>后续在相同负载下逐项加入 Triton 融合读取、静态量缓存、RMSNorm 融合、vLLM 原生首尾层和 FP8。同时记录单请求延迟、批量吞吐和数值一致性。拿到 RTX 5090 后另列同条件实测。</p>
+<script>
+const stock=[[{"conc": 1, "e2e_s": 1.21, "out_tps": 423, "per_req_tps": 423.1}, {"conc": 8, "e2e_s": 1.67, "out_tps": 2448, "per_req_tps": 306.0}, {"conc": 32, "e2e_s": 2.75, "out_tps": 5964, "per_req_tps": 186.4}, {"conc": 64, "e2e_s": 4.47, "out_tps": 7325, "per_req_tps": 114.5}, {"conc": 128, "e2e_s": 7.87, "out_tps": 8326, "per_req_tps": 65.0}, {"conc": 256, "e2e_s": 15.29, "out_tps": 8575, "per_req_tps": 33.5}], [{"conc": 1, "e2e_s": 2.51, "out_tps": 204, "per_req_tps": 204.3}, {"conc": 8, "e2e_s": 3.2, "out_tps": 1280, "per_req_tps": 160.0}, {"conc": 32, "e2e_s": 4.86, "out_tps": 3374, "per_req_tps": 105.4}, {"conc": 64, "e2e_s": 7.02, "out_tps": 4668, "per_req_tps": 72.9}, {"conc": 128, "e2e_s": 11.8, "out_tps": 5556, "per_req_tps": 43.4}, {"conc": 256, "e2e_s": 22.32, "out_tps": 5871, "per_req_tps": 22.9}]];
+const metrics=[
+ ['out_tps','整卡输出 · token/s','并发从 128 提高到 256 后，0.8B 整卡吞吐仅增加约 3%，2B 增加约 6%。'],
+ ['per_req_tps','单个请求 · token/s','并发为 256 时，平均每个请求的输出速度降至 33.5 token/s（0.8B）和 22.9 token/s（2B）。'],
+ ['e2e_s','整批完成时间 · 秒，越短越好','并发从 1 提高到 256 后，0.8B 耗时从 1.21 秒升至 15.29 秒，2B 从 2.51 秒升至 22.32 秒。']
+];
+function render(index){
+ const [metric,unit,note]=metrics[index], max=Math.max(...stock.flat().map(r=>r[metric]));
+ document.querySelector('#reading').textContent=note;
+ document.querySelector('#unit').textContent='并发数　 /　'+unit;
+ const chart=document.querySelector('#throughput');chart.replaceChildren();
+ stock[0].forEach((row,i)=>{
+  const label=document.createElement('strong');label.textContent=row.conc;chart.append(label);
+  stock.forEach((series,j)=>{
+   const val=series[i][metric],bar=document.createElement('div'),fill=document.createElement('i'),n=document.createElement('span');
+   bar.className=j?'track alt':'track'; fill.style.width=val*100/max+'%';bar.append(fill);
+   n.className='n';n.textContent=val.toLocaleString('en-US',{minimumFractionDigits:index});
+   n.setAttribute('aria-label',(j?'2B ':'0.8B ')+n.textContent); chart.append(bar,n);
+  });
+ });
+ document.querySelectorAll('#modes button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+}
+document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>render(i));
+render(0);
+</script>
+</div>
+</body>
+</html>

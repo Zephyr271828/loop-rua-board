@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../assets/board.css">
+<title>RoboDojo SFT</title>
+<style>
+.doc {grid-template-columns:minmax(0,1fr);--second:var(--good)}
+.doc h1 {line-height:1.3}
+.doc p {max-width:76ch}
+.doc h2 {margin-top:18px}
+.doc .tbl {max-width:100%}
+.doc table {font-variant-numeric:tabular-nums;line-height:1.55}
+.doc th {white-space:nowrap}
+.doc td.num {white-space:nowrap}
+.doc tr:last-child td {border-bottom:0}
+.doc .key {font-weight:500;color:var(--accent)}
+figure {margin:0;border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:18px 20px;min-width:0}
+figcaption,.tools,.legend {display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+figcaption {justify-content:space-between;font-weight:500;margin-bottom:14px}
+.legend {font-size:12px;color:var(--muted);font-weight:400}
+.legend span::before {content:"";display:inline-block;width:9px;height:9px;background:var(--accent);border-radius:2px;margin-right:6px}
+.legend span+span::before {background:var(--second)}
+.tools {gap:3px;background:var(--bg);padding:3px;border-radius:7px;width:fit-content}
+button {font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid transparent;border-radius:5px;padding:4px 9px;cursor:pointer}
+button[aria-pressed=true] {background:var(--panel);border-color:var(--rule);color:var(--accent);font-weight:500}
+button:focus-visible {outline:2px solid var(--accent)}
+.track {background:var(--bg);border-radius:3px;height:10px;overflow:hidden}
+.track i {height:100%;background:var(--accent);display:block;border-radius:3px}
+.track.alt i {background:var(--second)}
+.chart {display:grid;align-items:center;gap:14px 12px;font-size:13px}
+.n {font:12px var(--f-mono);white-space:nowrap;text-align:right}
+.stamp {color:var(--muted);font:12px var(--f-mono);letter-spacing:.025em}
+.doc .detail {font-size:13px;color:var(--muted);border-top:1px solid var(--rule);margin-top:16px;padding-top:10px}
+.doc a {text-underline-offset:3px}
+@media(max-width:550px){
+ figure {padding:13px 11px}
+ .doc th,.doc td {padding:7px 8px}
+ .chart {gap:12px 7px;font-size:12px}
+ .n {font-size:11px}
+ .doc table {font-size:13px}
+ .doc h1 {font-size:24px}
+}
+
+#scores {grid-template-columns:max-content 1fr max-content;margin-top:18px;row-gap:4px}
+.label {grid-row:span 2;font-weight:500}
+#scores .label:not(:first-child),#scores .label:not(:first-child)+div,#scores .label:not(:first-child)+div+span {margin-top:12px}
+#loss {display:block;width:100%;height:185px;fill:var(--muted);font:11px var(--f-mono)}
+@media(max-width:520px){#scores{grid-template-columns:1fr max-content}.label{grid-column:1/-1;grid-row:auto}#scores .label+div,#scores .label+div+span{margin-top:0!important}}
+</style>
+</head>
+<body class="tab">
+<div class="doc">
+<div class="stamp">更新于 2026-12-24</div>
+<h1>RoboDojo SFT 实验记录</h1>
+<p class="lede">在三个模型都完成的 148 个测试布局上，Qwen3.5-0.8B 原版成功 0 次，加入 Loop + AttnRes 并做一轮 SFT 后成功 <b>18 次（12.2%）</b>。Qwen3.8-27B 原版成功 63 次（42.6%）。</p>
+<figure>
+<figcaption>各能力分组的成功率<div class="tools" id="scope"><button aria-pressed="true">共同布局</button><button aria-pressed="false">各自有效布局</button></div></figcaption>
+<div class="legend"><span>0.8B · Loop + AttnRes SFT</span><span>27B · 原版</span></div>
+<div class="chart" id="scores"></div>
+<p class="detail" id="basis" aria-live="polite"></p>
+</figure>
+<p>0.8B 循环模型微调后在 Memory 表现最好，18 个布局中完成 6 个。Precision 只完成 1 个。这组对比同时引入了循环架构和 SFT，要等同配方的普通 SFT 对照完成，才能估计加入 Loop + AttnRes 的额外收益。</p>
+<h2>评测结果与进度</h2><div class="tbl" role="region" aria-label="各模型全部有效布局" tabindex="0"><table>
+<thead><tr><th scope="col">模型</th><th scope="col">训练方式</th><th scope="col" class="num">成功 / 有效</th><th scope="col" class="num">成功率</th><th scope="col" class="num">缺失布局</th></tr></thead>
+<tbody>
+<tr><td>Qwen3.5-0.8B</td><td>原版</td><td class="num">0 / 160</td><td class="num">0.0%</td><td class="num">2</td></tr>
+<tr><td>Qwen3.5-0.8B</td><td><b class="key">Loop + AttnRes SFT</b></td><td class="num">18 / 148</td><td class="num"><b class="key">12.2%</b></td><td class="num">14</td></tr>
+<tr><td>Qwen3.8-27B</td><td>原版</td><td class="num">65 / 160</td><td class="num">40.6%</td><td class="num">2</td></tr>
+<tr><td>Qwen3.5-0.8B</td><td>普通 SFT · 训练已启动</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td>Qwen3.8-27B</td><td>普通 SFT · 暂停于 step 400</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>
+</tbody></table></div><p class="note">共 54 个任务，每个任务取 seed 0、1、2 下的首个测试布局，合计 162 个。使用 HexaShell、SAM3、xhigh 和每次调用最多 16,384 个输出 token。每个布局只统计最后一次有效结果，基础设施故障不算任务失败。上表按各组有效布局统计，横向对比请用上方「共同布局」。</p>
+<h2>训练数据</h2>
+<p>Qwen3.8-Flash-Next（FP8）在 RoboDojo 的训练布局上采集成功轨迹。保留验证通过的调用，按上下文连续性拼接。上下文接不上就另起一条序列，超出 131,072 token 的尾部舍弃。每条轨迹按 ID 哈希分组，约 0.5% 留作验证。</p><div class="tbl" role="region" aria-label="训练集规模" tabindex="0"><table>
+<thead><tr><th scope="col">训练集</th><th scope="col" class="num">成功轨迹</th><th scope="col" class="num">序列</th><th scope="col" class="num">含图像 token</th><th scope="col" class="num">监督 token</th></tr></thead>
+<tbody>
+<tr><td>合计</td><td class="num">25,204</td><td class="num">49,382</td><td class="num">3,440.4 M</td><td class="num">1,025.7 M</td></tr>
+</tbody></table></div><p class="note">只对通过验证的老师回复计算 loss，输入包含 731,205 张图像。详见 <a href="../../index.html#robodojo-data" target="_top">轨迹采集与数据处理</a> 和 <a href="https://huggingface.co/datasets/Zephyr271828/loop-rua-robodojo-rollouts" rel="noopener">公开数据集 ↗</a>。</p>
+<h2>训练配方</h2>
+<p>每组计划用 8 张 H200 训练一轮，按长度均衡分配序列，每张卡每个微批次处理 1 条序列。冻结视觉塔，训练视觉合并层和语言模型。</p><div class="tbl" role="region" aria-label="训练超参数" tabindex="0"><table>
+<thead><tr><th scope="col">参数</th><th scope="col" class="num">0.8B · 普通</th><th scope="col" class="num">0.8B · Loop + AttnRes</th><th scope="col" class="num">27B · 普通</th></tr></thead>
+<tbody>
+<tr><td>峰值学习率</td><td class="num">3e−5</td><td class="num">3e−5</td><td class="num">1e−5</td></tr>
+<tr><td>Loop 专属参数</td><td class="num">—</td><td class="num">3e−4</td><td class="num">—</td></tr>
+<tr><td>梯度累积</td><td class="num">1</td><td class="num">1</td><td class="num">8</td></tr>
+<tr><td>每步序列数</td><td class="num">8</td><td class="num">8</td><td class="num">64</td></tr>
+<tr><td>计划训练量</td><td class="num">1 epoch</td><td class="num">1 epoch</td><td class="num">1 epoch</td></tr>
+</tbody></table></div><p><b>优化器</b>　AdamW，β = (0.9, 0.95)，矩阵权重衰减 0.01，梯度范数上限 1.0。前 3% 步数线性预热，之后余弦衰减至峰值的 10%。随机种子为 42。</p>
+<p><b>循环结构</b>　从 Qwen3.5-0.8B 初始化，前后各保留 6 层，中间 12 层（索引 6–17）共享权重，循环 3 次。每轮分为 3 个 AttnRes 块，可读取前一轮，采用 identity 初始化。普通 SFT 保留原架构。</p>
+<figure>
+<figcaption>0.8B · Loop + AttnRes 验证损失<span class="stamp">1.489 → 0.772</span></figcaption>
+<svg id="loss" role="img" aria-label="验证损失从第 0 步的 1.489 下降到第 6173 步的 0.772"></svg>
+<p class="detail">每 250 步验证，另记录半程和最终检查点。每次计算 549,885 个监督 token 的损失。最终检查点为第 6,173 步。</p>
+</figure>
+<h2>后续对照</h2>
+<p>下一轮会加入原架构 0.8B 普通 SFT 与 27B SFT 结果，更新共同布局的交集，并保留每组有效样本数。当前表格中的「—」表示尚无评测结果。</p>
+<script>
+const splits = [["Generalization", 67, 4, 22, 72, 22], ["Long-Horizon", 19, 2, 8, 23, 9], ["Memory", 18, 6, 14, 18, 14], ["Open", 24, 5, 10, 24, 10], ["Precision", 20, 1, 9, 23, 10]];
+const historyPoints = [[0, 1.48881], [250, 1.05895], [500, 0.9746], [750, 0.93941], [1000, 0.91685], [1250, 0.89734], [1500, 0.8873], [1750, 0.87243], [2000, 0.85894], [2250, 0.8532], [2500, 0.84003], [2750, 0.8333], [3000, 0.82564], [3078, 0.82455], [3250, 0.82294], [3500, 0.8119], [3750, 0.80591], [4000, 0.79971], [4250, 0.7939], [4500, 0.78955], [4750, 0.78581], [5000, 0.78216], [5250, 0.77909], [5500, 0.77675], [5750, 0.77453], [6000, 0.77324], [6173, 0.77223]];
+function render(paired) {
+ const root = document.querySelector('#scores');
+ root.replaceChildren();
+ for(const [label,n,a,b,m,c] of splits){
+  const name=document.createElement('span'); name.textContent=label; name.className='label';root.append(name);
+  for(const [wins,total,cls] of [[a,n,''], paired?[b,n,'alt']:[c,m,'alt']]){
+   const pct=100*wins/total;
+   const bar=document.createElement('div');bar.className='track '+cls;
+   const fill=document.createElement('i');fill.style.width=pct+'%';bar.append(fill);
+   const num=document.createElement('span');num.className='n';num.textContent=wins+'/'+total+' · '+pct.toFixed(1)+'%';
+   num.setAttribute('aria-label',(cls?'27B 原版 ':'0.8B SFT ')+num.textContent);root.append(bar,num);
+  }
+ }
+ document.querySelector('#basis').textContent=paired?'共同布局共 148 个。0.8B 原版在五组中均为 0%，图中省略。':'0.8B 循环模型 SFT 有效布局 148 个，27B 原版 160 个。0.8B 原版在 160 个有效布局上均未成功。';
+ document.querySelectorAll('#scope button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(!paired))));
+}
+document.querySelectorAll('#scope button').forEach((b,i)=>b.onclick=()=>render(!i));
+render(true);
+function drawLoss(){
+ const el=document.querySelector('#loss'),w=el.clientWidth,h=185;
+ const x=s=>34+s/6173*(w-56), y=l=>12+(1.5-l)*175;
+ let svg='';
+ for(const v of [1.5,1.25,1,0.75]){
+  svg+='<text x="0" y="'+(y(v)+4)+'">'+v.toFixed(2)+'</text><path stroke="var(--rule)" d="M34 '+y(v)+'H'+(w-22)+'"/>';
+ }
+ for(const t of [0,2000,4000,6173])svg+='<text text-anchor="middle" x="'+x(t)+'" y="174">'+t+'</text>';
+ const points=historyPoints.map(([s,l])=>x(s)+','+y(l)).join(' ');
+ el.innerHTML=svg+'<polyline points="'+points+'" fill="none" stroke="var(--accent)" stroke-width="2.5"/>'+historyPoints.map(([s,l])=>'<circle cx="'+x(s)+'" cy="'+y(l)+'" r="3" fill="var(--accent)"><title>Step '+s+' · '+l+'</title></circle>').join('');
+}
+new ResizeObserver(drawLoss).observe(document.querySelector('#loss'));
+</script>
+</div>
+</body>
+</html>
