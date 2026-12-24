@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harness × Model · Day 3</title>
+<link rel="stylesheet" href="../../assets/board.css">
+<style>
+:root{--line:var(--rule);--ink:var(--fg);--score-low:#fffdf3;--score-high:#efbf48}
+section{min-width:0}
+section+section{border-top:1px solid var(--line)}
+section header{margin-bottom:16px}
+section h3{margin-bottom:12px}
+.doc .matrix td,.doc .matrix thead th{text-align:center}
+.doc .context-legend{display:flex;padding:0}
+.context-percent,.tile:not(.tick):not(.muted):not(.idle):not(.outline){color:#202124}
+@media(prefers-color-scheme:dark){
+ :root{--score-low:var(--panel);--score-high:#926309}
+ .tile.b,.context-chart .thinking{color:white}
+ .thinking .context-percent{color:white}
+}
+.subsection+.subsection{margin-top:28px}
+.run-table+.run-table{margin-top:16px}
+.run-table table{min-width:740px}
+.result-note{margin-top:14px;padding:8px 12px;border-inline-start:3px solid var(--score-high);background:var(--score-low)}
+.result-note+.matrix{margin-top:14px}
+.pipeline-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pipeline-figure{margin:0;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:13px;break-inside:avoid}
+.pipeline-figure figcaption{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:3px 10px;padding:10px 16px;border-top:1px solid var(--line);font-size:14px;font-weight:700}
+.pipeline-figure figcaption a,.fig-source{color:var(--muted);font-size:11px;font-weight:500}
+.diagram{display:grid;align-content:center;gap:9px;padding:14px;min-height:218px;flex:1;font-size:12px;line-height:1.3}
+.comparison{display:grid;gap:4px}
+.comparison+.comparison{padding-top:8px;border-top:1px solid var(--line)}
+.panel-label{font-weight:700}
+.diagram-axis{text-align:right}
+.diagram-axis,.lane-label,.diagram-key,.tick{color:var(--muted)}
+.diagram-key{display:flex;justify-content:flex-end;align-items:center;gap:5px}
+.diagram-key i{width:9px;height:9px;border-radius:2px;background:var(--score-high)}
+.timeline,.step-strip{display:grid;grid-template-columns:5.15rem repeat(var(--cols,3),minmax(0,1fr));gap:3px;align-items:center}
+.tile{grid-column:var(--at,auto);display:block;min-width:0;min-height:19px;padding:2px 1px;text-align:center;border-radius:4px;background:#ffe8a3}
+.tile sub{vertical-align:baseline;font-size:.78em;position:relative;top:.18em}
+.tile.b,.logit-col.b{background:var(--score-high)}
+.tile.c{background:#dce9df}
+.tile.muted{background:var(--panel)}
+.tile.tick{padding:0;min-height:0;background:transparent}
+.tile.idle,.tile.outline{background:var(--score-low);outline:1px dashed #9d8a58;outline-offset:-1px}
+.tile.idle{color:var(--muted)}
+.segment-strip{--cols:4}
+.mesh{display:grid;grid-template-columns:3.7rem repeat(3,minmax(0,1fr));align-items:stretch;gap:4px;text-align:center}
+.mesh-context{grid-column:1;grid-row:3;align-self:center;text-align:left;color:var(--muted)}
+.mesh-axis{grid-column:2 / -1}
+.gpu-replica{display:grid;gap:4px;border:1px solid var(--line);padding:3px;border-radius:5px}
+.gpu-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+.mesh-sync{background:var(--panel);border-radius:4px;padding:4px}
+.wide-figure{grid-column:1 / -1}
+.ce-backbone{display:flex;align-items:center;justify-content:center;gap:8px}
+.token-sequence{display:grid;grid-template-columns:repeat(8,15px);gap:3px}
+.ce-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ce-comparison .comparison{border:1px solid var(--line);border-radius:6px;padding:8px}
+.matrix-example{display:grid;grid-template-columns:4.65rem minmax(0,1fr);align-items:center;gap:5px}
+.logit-matrix{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:2px;min-height:42px}
+.logit-col{background:var(--panel);border-radius:2px;background-image:repeating-linear-gradient(to bottom,transparent 0 7px,#fff 7px 8px)}
+.chunk-sequence{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,2fr) minmax(0,3fr);gap:3px;align-items:center;text-align:center}
+@media(max-width:860px){.pipeline-figures{grid-template-columns:1fr}}
+@media(max-width:480px){.ce-comparison{grid-template-columns:1fr;gap:8px}.diagram{padding:11px}.token-sequence{grid-template-columns:repeat(8,10px)}}
+.matrix{overflow-x:auto;border:1px solid var(--line);border-radius:13px}
+table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+td,th{padding:9px 12px;border-bottom:1px solid var(--line)}
+thead th{color:var(--muted);font-size:14px;background:var(--panel)}
+tbody th{text-align:left;font-weight:600}td{font-weight:700}
+tbody:last-child tr:last-child>*{border-bottom:0}
+.split th{background:var(--panel);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.split-average > *,.baseline-table tfoot th,.baseline-table tfoot td{background:var(--panel);font-weight:750}
+.baseline-table tfoot th{text-align:left}
+.baseline-table tfoot tr > *{border-top:1px solid var(--muted);border-bottom:0}
+.baseline-table td[style^="--success:"]{background:var(--score-low);background:color-mix(in srgb,var(--score-high) var(--success),var(--score-low))}
+table caption{caption-side:bottom;padding:8px 12px;text-align:left;border-top:1px solid var(--line);font-size:14px}
+@media(max-width:660px){
+td,th{padding:7px 5px}thead th{font-size:12px}table{font-size:14px}
+}
+@media print{*{print-color-adjust:exact}}
+.baseline-table{min-width:650px}
+.input-template{margin:0;padding:12px 16px;overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:var(--panel);font-size:13px;line-height:1.5}
+.input-note{margin:12px 0 14px}
+.context-body{display:grid;gap:15px;padding:14px 16px;font-size:13px}
+.context-legend{display:flex;flex-wrap:wrap;gap:5px 14px;list-style:none;padding:0;margin:0;color:var(--muted)}
+.context-legend li{display:flex;align-items:center;gap:5px}
+.context-swatch{width:10px;height:10px;border-radius:2px;background:var(--segment)}
+.context-chart .fixed{--segment:#e3e5e9}
+.context-chart .thinking{--segment:var(--score-high)}
+.context-chart .actions{--segment:#d9c4a4}
+.context-chart .feedback{--segment:#c8ddce}
+.context-chart .images{--segment:#c5d9e8}
+.context-group{display:grid;gap:5px}
+.context-group h4{margin:0;font-size:13px}
+.context-row{display:grid;grid-template-columns:3.7rem minmax(0,1fr) 4.1rem;align-items:center;gap:8px}
+.context-turn,.context-total{font-variant-numeric:tabular-nums;color:var(--muted)}
+.context-total{text-align:right}
+.context-track{display:flex;overflow:hidden;border-radius:5px;min-height:24px;background:var(--panel)}
+.context-segment{flex:0 0 var(--share);display:grid;place-items:center;background:var(--segment);min-width:0}
+.context-percent{font-size:11px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.compact-percent{display:none}.context-body{padding:12px}.context-row{grid-template-columns:3.2rem minmax(0,1fr) 3.6rem;gap:5px}}
+</style>
+</head>
+<body class="tab">
+<div class="doc">
+<h1>Harness × Model · Day 3</h1>
+<p class="lede">Shaoyi · 2026-12-09</p>
+<section aria-labelledby="model-performance">
+  <header><h2 id="model-performance">1. Model Performance</h2></header>
+  <div class="subsection" aria-labelledby="robodojo-performance">
+  <h3 id="robodojo-performance">RoboDojo</h3>
+  <div class="matrix" role="region" aria-label="RoboDojo task success table" tabindex="0">
+<table aria-label="Success counts for all 34 RoboDojo tasks" class="baseline-table">
+<caption><strong>Table 1.</strong> RoboDojo with HexaShell. Successful episodes / evaluated layouts by task and model. Darker yellow indicates a higher success rate.</caption>
+<thead><tr><th scope="col">Task</th><th scope="col">PEAR-Fast</th><th scope="col">Inkling-2-Mini</th><th scope="col">27B</th><th scope="col">Qwen4-35B-A3B</th><th scope="col">Flash-Next</th><th scope="col">Astra</th></tr></thead>
+<tbody>
+<tr class="split"><th colspan="7" scope="rowgroup">Precision</th></tr>
+<tr><th scope="row">Deposit coin</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Fasten screws</th><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Insert tubes</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Insert key</th><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Plug in charger</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td></tr>
+<tr><th scope="row">Play xylophone</th><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Pour balls into vase</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Build tower</th><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td></tr>
+<tr class="split-average"><th scope="row">Precision avg.</th><td style="--success:29.166667%">7/24</td><td style="--success:25.000000%">6/24</td><td style="--success:33.333333%">8/24</td><td style="--success:54.166667%">13/24</td><td style="--success:54.166667%">13/24</td><td style="--success:91.666667%">22/24</td></tr>
+</tbody>
+<tbody>
+<tr class="split"><th colspan="7" scope="rowgroup">Generalization</th></tr>
+<tr><th scope="row">Pack objects into box</th><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/2 successes">0/2</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Pour liquid into cup</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td></tr>
+<tr><th scope="row">Fold clothes</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Stack blocks</th><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Push T</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Stack bowls</th><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Hang mugs</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Store laptop and headphones</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td></tr>
+<tr><th scope="row">Sweep blocks</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Arrange largest number</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Sort nesting dolls by size</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Make toast</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr class="split-average"><th scope="row">Generalization avg.</th><td style="--success:13.888889%">5/36</td><td style="--success:13.888889%">5/36</td><td style="--success:36.111111%">13/36</td><td style="--success:36.111111%">13/36</td><td style="--success:42.857143%">15/35</td><td style="--success:86.111111%">31/36</td></tr>
+</tbody>
+<tbody>
+<tr class="split"><th colspan="7" scope="rowgroup">Long-Horizon</th></tr>
+<tr><th scope="row">Organize table</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Play tic-tac-toe</th><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Put bottles into dustbin</th><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Fill egg holder</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td></tr>
+<tr><th scope="row">Fill pen holder</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Classify objects</th><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Play stacking toy</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Make kong</th><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr class="split-average"><th scope="row">Long-Horizon avg.</th><td style="--success:16.666667%">4/24</td><td style="--success:29.166667%">7/24</td><td style="--success:29.166667%">7/24</td><td style="--success:37.500000%">9/24</td><td style="--success:54.166667%">13/24</td><td style="--success:95.833333%">23/24</td></tr>
+</tbody>
+<tbody>
+<tr class="split"><th colspan="7" scope="rowgroup">Memory</th></tr>
+<tr><th scope="row">Imitate sorting sequence</th><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td></tr>
+<tr><th scope="row">Swap T</th><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Swap blocks</th><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Press by number</th><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Match and pick from conveyor</th><td style="--success:33.333333%" title="1/3 successes">1/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:0.000000%" title="0/3 successes">0/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:66.666667%" title="2/3 successes">2/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr><th scope="row">Cover blocks</th><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td><td style="--success:100.000000%" title="3/3 successes">3/3</td></tr>
+<tr class="split-average"><th scope="row">Memory avg.</th><td style="--success:61.111111%">11/18</td><td style="--success:66.666667%">12/18</td><td style="--success:72.222222%">13/18</td><td style="--success:72.222222%">13/18</td><td style="--success:88.888889%">16/18</td><td style="--success:94.444444%">17/18</td></tr>
+</tbody>
+<tfoot>
+<tr><th scope="row">Overall</th><td style="--success:26.470588%">27/102</td><td style="--success:29.411765%">30/102</td><td style="--success:40.196078%">41/102</td><td style="--success:47.058824%">48/102</td><td style="--success:56.435644%">57/101</td><td style="--success:91.176471%">93/102</td></tr>
+</tfoot>
+</table>
+  </div>
+  </div>
+</section>
+<section aria-labelledby="infra">
+  <header><h2 id="infra">2. Infra</h2></header>
+  <div class="subsection" aria-labelledby="data-pipeline">
+    <h3 id="data-pipeline">2.1 Data Pipeline</h3>
+    <div class="pipeline-figures">
+      <figure class="pipeline-figure">
+        <div class="diagram" role="img" aria-label="Two workers start at the same time. A takes two time units, B takes four. The synchronous worker waits after A. In the asynchronous schedule, C fills exactly that idle gap.">
+<div class="diagram-axis">Time →</div><div class="comparison"><strong class="panel-label">Synchronous rollout</strong>
+<div class="timeline" style="--cols:6"><span class="lane-label">Worker 1</span><span class="tile a" style="--at:2 / span 2">A</span><span class="tile idle" style="--at:4 / span 2">Idle</span><span class="tile c" style="--at:6 / span 2">C</span></div><div class="timeline" style="--cols:6"><span class="lane-label">Worker 2</span><span class="tile b" style="--at:2 / span 4">B</span></div></div><div class="comparison"><strong class="panel-label">Asynchronous rollout</strong>
+<div class="timeline" style="--cols:6"><span class="lane-label">Worker 1</span><span class="tile a" style="--at:2 / span 2">A</span><span class="tile c" style="--at:4 / span 2">C</span></div><div class="timeline" style="--cols:6"><span class="lane-label">Worker 2</span><span class="tile b" style="--at:2 / span 4">B</span></div></div>
+        </div>
+        <figcaption>Continuous Asynchronous Rollout <a href="https://proceedings.neurips.cc/paper_files/paper/2022/file/8caaf08e49ddbad6694fae067442ee21-Paper-Datasets_and_Benchmarks.pdf#page=5">EnvPool, Fig. 2</a></figcaption>
+      </figure>
+      <figure class="pipeline-figure">
+        <div class="diagram" role="img" aria-label="Each column is one GPU decode step and each colored tile is one token. A and B start together. C is ready after step two. Static batching leaves A’s slot idle until B completes, while continuous batching puts C in that slot as B continues.">
+<div class="timeline" style="--cols:7"><span class="lane-label">GPU step</span><span class="tile tick" style="--at:2">1</span><span class="tile tick" style="--at:3">2</span><span class="tile tick" style="--at:4">3</span><span class="tile tick" style="--at:5">4</span><span class="tile tick" style="--at:6">5</span><span class="tile tick" style="--at:7">6</span><span class="tile tick" style="--at:8">7</span></div><div class="comparison"><strong class="panel-label">Static batching</strong>
+<div class="timeline" style="--cols:7"><span class="lane-label">Slot 1</span><span class="tile a" style="--at:2">A<sub>1</sub></span><span class="tile a" style="--at:3">A<sub>2</sub></span><span class="tile idle" style="--at:4 / span 2">Idle</span><span class="tile c" style="--at:6">C<sub>1</sub></span><span class="tile c" style="--at:7">C<sub>2</sub></span><span class="tile c" style="--at:8">C<sub>3</sub></span></div><div class="timeline" style="--cols:7"><span class="lane-label">Slot 2</span><span class="tile b" style="--at:2">B<sub>1</sub></span><span class="tile b" style="--at:3">B<sub>2</sub></span><span class="tile b" style="--at:4">B<sub>3</sub></span><span class="tile b" style="--at:5">B<sub>4</sub></span></div></div><div class="comparison"><strong class="panel-label">Continuous batching</strong>
+<div class="timeline" style="--cols:7"><span class="lane-label">Slot 1</span><span class="tile a" style="--at:2">A<sub>1</sub></span><span class="tile a" style="--at:3">A<sub>2</sub></span><span class="tile c" style="--at:4">C<sub>1</sub></span><span class="tile c" style="--at:5">C<sub>2</sub></span><span class="tile c" style="--at:6">C<sub>3</sub></span></div><div class="timeline" style="--cols:7"><span class="lane-label">Slot 2</span><span class="tile b" style="--at:2">B<sub>1</sub></span><span class="tile b" style="--at:3">B<sub>2</sub></span><span class="tile b" style="--at:4">B<sub>3</sub></span><span class="tile b" style="--at:5">B<sub>4</sub></span></div></div>
+        </div>
+        <figcaption>Continuous Batching <a href="https://www.usenix.org/system/files/osdi22-yu.pdf#page=6">Orca, §3</a></figcaption>
+      </figure>
+      <figure class="pipeline-figure">
+        <div class="diagram" role="img" aria-label="In this example three serial target forwards produce x, y, and w. An MTP head drafts x, y, and z. One target verification accepts x and y and rejects z. A replacement w is sampled. Both rows illustrate the same final sequence.">
+<div class="comparison"><strong class="panel-label">Standard decoding</strong>
+<div class="step-strip"><span class="lane-label">Target passes</span><span class="tile outline">1 →</span><span class="tile outline">2 →</span><span class="tile outline">3</span></div><div class="step-strip"><span class="lane-label">Output</span><span class="tile c">x</span><span class="tile c">y</span><span class="tile c">w</span></div></div><div class="comparison"><strong class="panel-label">MTP decoding</strong>
+<div class="step-strip"><span class="lane-label">Draft ×3</span><span class="tile outline">x</span><span class="tile outline">y</span><span class="tile outline">z</span></div><div class="step-strip"><span class="lane-label">Verification</span><span class="tile b" style="--at:2 / -1">1 target pass</span></div><div class="step-strip"><span class="lane-label">Output</span><span class="tile c">x ✓</span><span class="tile c">y ✓</span><span class="tile b">w replaces z</span></div></div>
+        </div>
+        <figcaption>Native MTP ×3 <span class="fig-source"><a href="https://proceedings.mlr.press/v202/leviathan23a/leviathan23a.pdf#page=1">Leviathan et al.</a> · <a href="https://docs.vllm.ai/projects/speculators/en/latest/user_guide/algorithms/mtp/">vLLM MTP</a></span></figcaption>
+      </figure>
+      <figure class="pipeline-figure">
+        <div class="diagram" role="img" aria-label="Both schedules generate shards A, B and C at the same rate. Batch validation starts only after C is generated and publishes all three at the end. Incremental validation and publication start after each shard is generated and overlap with generation of later shards.">
+<div class="diagram-axis">Time →</div><div class="comparison"><strong class="panel-label">Batch validation</strong>
+<div class="timeline" style="--cols:10"><span class="lane-label">Generate</span><span class="tile a" style="--at:2 / span 2">A</span><span class="tile b" style="--at:4 / span 2">B</span><span class="tile c" style="--at:6 / span 2">C</span></div><div class="timeline" style="--cols:10"><span class="lane-label">Validate</span><span class="tile a" style="--at:8">A</span><span class="tile b" style="--at:9">B</span><span class="tile c" style="--at:10">C</span></div><div class="timeline" style="--cols:10"><span class="lane-label">Publish</span><span class="tile c" style="--at:11">All</span></div></div><div class="comparison"><strong class="panel-label">Incremental validation</strong>
+<div class="timeline" style="--cols:10"><span class="lane-label">Generate</span><span class="tile a" style="--at:2 / span 2">A</span><span class="tile b" style="--at:4 / span 2">B</span><span class="tile c" style="--at:6 / span 2">C</span></div><div class="timeline" style="--cols:10"><span class="lane-label">Validate</span><span class="tile a" style="--at:4">A</span><span class="tile b" style="--at:6">B</span><span class="tile c" style="--at:8">C</span></div><div class="timeline" style="--cols:10"><span class="lane-label">Publish</span><span class="tile a" style="--at:5">A</span><span class="tile b" style="--at:7">B</span><span class="tile c" style="--at:9">C</span></div></div>
+        </div>
+        <figcaption>Incremental Validation <span class="fig-source" title="INFRA_V1_REPORT.md (not included)">Validation design</span></figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="subsection" aria-labelledby="training-pipeline">
+    <h3 id="training-pipeline">2.2 Training Pipeline</h3>
+    <div class="pipeline-figures">
+      <figure class="pipeline-figure">
+        <div class="diagram" role="img" aria-label="Four append-only turns processed independently cost one plus two plus three plus four illustrative position units. The merged causal sequence processes all four units once. Yellow marks each original target span. Both variants supervise four target spans.">
+<div class="comparison"><strong class="panel-label">Per-turn SFT</strong>
+<div class="step-strip segment-strip"><span class="lane-label">Turn 1</span><span class="tile b">T1</span></div><div class="step-strip segment-strip"><span class="lane-label">Turn 2</span><span class="tile muted">T1</span><span class="tile b">T2</span></div><div class="step-strip segment-strip"><span class="lane-label">Turn 3</span><span class="tile muted">T1</span><span class="tile muted">T2</span><span class="tile b">T3</span></div><div class="step-strip segment-strip"><span class="lane-label">Turn 4</span><span class="tile muted">T1</span><span class="tile muted">T2</span><span class="tile muted">T3</span><span class="tile b">T4</span></div><div class="diagram-axis">10 position units</div></div><div class="comparison"><strong class="panel-label">Segment-level SFT</strong>
+<div class="step-strip segment-strip"><span class="lane-label">Merged</span><span class="tile b">T1</span><span class="tile b">T2</span><span class="tile b">T3</span><span class="tile b">T4</span></div><div class="diagram-axis">4 position units</div></div><div class="diagram-key"><i></i> Same 4 supervised spans</div>
+        </div>
+        <figcaption>Segment-level SFT <span class="fig-source">Production cap · 8 turns <span aria-hidden="true">·</span> <span class="fig-source" title="SFT_V2_OPTIMIZATION_REPORT.md (not included)">Schedule audit</span></span></figcaption>
+      </figure>
+      <figure class="pipeline-figure">
+        <div class="diagram" role="img" aria-label="Twenty-four GPUs form three data parallel replicas, each processing different samples. Each replica has two context parallel rows that partition token positions and four tensor parallel columns that shard model dimensions within a layer. Corresponding replicas synchronize gradients.">
+<div class="mesh">
+      <span></span><strong class="mesh-axis">TP → model dimensions</strong>
+      <span></span><strong>Samples A</strong><strong>Samples B</strong><strong>Samples C</strong>
+      <span class="mesh-context">CP ↓<br>Token positions</span>
+      <span class="gpu-replica"><span class="gpu-row"><span class="tile a">1</span><span class="tile a">2</span><span class="tile a">3</span><span class="tile a">4</span></span><span class="gpu-row"><span class="tile b">1</span><span class="tile b">2</span><span class="tile b">3</span><span class="tile b">4</span></span></span>
+      <span class="gpu-replica"><span class="gpu-row"><span class="tile a">1</span><span class="tile a">2</span><span class="tile a">3</span><span class="tile a">4</span></span><span class="gpu-row"><span class="tile b">1</span><span class="tile b">2</span><span class="tile b">3</span><span class="tile b">4</span></span></span>
+      <span class="gpu-replica"><span class="gpu-row"><span class="tile a">1</span><span class="tile a">2</span><span class="tile a">3</span><span class="tile a">4</span></span><span class="gpu-row"><span class="tile b">1</span><span class="tile b">2</span><span class="tile b">3</span><span class="tile b">4</span></span></span>
+      <span></span><span class="mesh-axis mesh-sync">← DP gradient sync →</span>
+    </div>
+    <div class="diagram-axis">TP4 × CP2 × DP3 · 24 GPUs</div>
+        </div>
+        <figcaption>Megatron Distributed Training <span class="fig-source" title="SFT_FINAL_PRODUCTION_REPORT.md (not included)">24-GPU validation</span></figcaption>
+      </figure>
+      <figure class="pipeline-figure wide-figure">
+        <div class="diagram" role="img" aria-label="Both variants pass all eight positions through the backbone. Yellow marks four supervised positions. Standard cross entropy projects all eight positions to full-vocabulary logits and then masks the four non-target columns. Selective cross entropy computes the same four target columns in two sequential chunks. Each chunk includes the entire vocabulary. Their combined loss supervises exactly the same targets.">
+<div class="ce-backbone">
+      <strong>Backbone</strong>
+      <span class="token-sequence"><span class="tile muted"></span><span class="tile muted"></span><span class="tile b"></span><span class="tile muted"></span><span class="tile b"></span><span class="tile muted"></span><span class="tile b"></span><span class="tile b"></span></span>
+      <span class="lane-label">All 8 positions</span>
+    </div>
+    <div class="ce-comparison">
+      <div class="comparison">
+        <strong class="panel-label">Standard CE</strong>
+        <div class="matrix-example"><span class="lane-label">Full vocabulary ↕</span><span class="logit-matrix" style="--cols:8"><span class="logit-col muted"></span><span class="logit-col muted"></span><span class="logit-col b"></span><span class="logit-col muted"></span><span class="logit-col b"></span><span class="logit-col muted"></span><span class="logit-col b"></span><span class="logit-col b"></span></span></div>
+        <div class="diagram-axis">8 positions · then mask 4</div>
+      </div>
+      <div class="comparison">
+        <strong class="panel-label">Selective &amp; chunked CE</strong>
+        <div class="matrix-example">
+          <span class="lane-label">Full vocabulary ↕</span>
+          <div class="chunk-sequence"><span class="logit-matrix" style="--cols:2"><span class="logit-col b"></span><span class="logit-col b"></span></span><span aria-hidden="true">→</span><span class="logit-matrix" style="--cols:2"><span class="logit-col b"></span><span class="logit-col b"></span></span></div>
+        </div>
+        <div class="diagram-axis">2 chunks in sequence · same 4 targets</div>
+      </div>
+    </div>
+        </div>
+        <figcaption>Selective &amp; Chunked Cross Entropy <span class="fig-source" title="SFT_V2_OPTIMIZATION_REPORT.md (not included)">Loss validation</span></figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="subsection" aria-labelledby="production-runs">
+    <h3 id="production-runs">2.3 Production Runs</h3>
+    <div class="matrix run-table" role="region" aria-label="LIBERO and RoboDojo data collection runs" tabindex="0">
+      <table class="baseline-table">
+        <caption><strong>Table 2.</strong> Data collection. Effective throughput counts validated, published supervised tokens over the full run, including the final drain.</caption>
+        <thead>
+          <tr><th scope="col">Benchmark</th><th scope="col">Teacher nodes</th><th scope="col">Teacher replicas</th><th scope="col">Simulation nodes</th><th scope="col">Sim instances</th><th scope="col">Effective tokens/h</th><th scope="col">Published tokens</th><th scope="col">Successful trajectories</th><th scope="col">Wall time</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">LIBERO</th><td>2 × 8 H100</td><td>2 × Flash-Next</td><td>2 × 8 H100</td><td>64 (32/node)</td><td>7.75M</td><td>60.59M</td><td>2,770</td><td>7 h 49 min</td></tr>
+          <tr><th scope="row">RoboDojo</th><td>1 × 8 H100</td><td>1 × Flash-Next</td><td>1 × RTX 6000D node</td><td>4 (Isaac)</td><td>0.492M</td><td>11.97M</td><td>208</td><td>24 h 20 min</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="matrix run-table" role="region" aria-label="LIBERO and RoboDojo SFT training runs" tabindex="0">
+      <table class="baseline-table">
+        <caption><strong>Table 3.</strong> SFT training. Throughput counts supervised targets processed, including repeat exposure across epochs. Wall time includes checkpoint saves. Each RoboDojo arm uses the same 5.81M-token Generalization dataset. In-progress snapshot at 10:00 China time, Dec 10.</caption>
+        <thead>
+          <tr><th scope="col">Benchmark</th><th scope="col">Starting checkpoint</th><th scope="col">Training nodes</th><th scope="col">Epochs completed</th><th scope="col">Supervised tokens processed</th><th scope="col">Supervised tokens/h</th><th scope="col">Wall time</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">LIBERO</th><td>Original 27B</td><td>3 × 8 H100</td><td>1/1</td><td>60.59M</td><td>8.89M</td><td>6 h 49 min</td></tr>
+          <tr><th scope="row">RoboDojo</th><td>Original 27B</td><td>3 × 8 H100</td><td>5/5</td><td>29.05M</td><td>4.34M</td><td>6 h 42 min</td></tr>
+          <tr><th scope="row">RoboDojo</th><td>LIBERO SFT 27B</td><td>3 × 8 H100</td><td>2/5 · running (202/375 steps)</td><td>15.56M so far</td><td>4.98M so far</td><td>3 h 07 min so far</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+<section aria-labelledby="benchmark-results">
+  <header><h2 id="benchmark-results">3. Benchmark Results</h2></header>
+  <h3>LIBERO</h3>
+  <div aria-label="LIBERO model performance by suite" class="matrix" role="region" tabindex="0">
+<table class="baseline-table">
+<caption><strong>Table 4.</strong> Successful / evaluated episodes on original LIBERO with HexaShell and no task skills. Astra 6.2 uses seeds 20–24 (200 episodes). The Qwen models use held-out initial states 1–10 (400 episodes each).</caption>
+<thead><tr><th scope="col">Suite</th><th scope="col">Qwen3.8-27B</th><th scope="col">Qwen3.8-Flash-Next</th><th scope="col">Qwen3.8-27B + LIBERO SFT</th><th scope="col">Astra 6.2</th></tr></thead>
+<tbody>
+<tr><th scope="row">Spatial</th><td style="--success:28.000000%">28/100</td><td style="--success:51.000000%">51/100</td><td style="--success:55.000000%">55/100</td><td style="--success:100.000000%">50/50</td></tr>
+<tr><th scope="row">Object</th><td style="--success:48.000000%">48/100</td><td style="--success:90.000000%">90/100</td><td style="--success:85.000000%">85/100</td><td style="--success:100.000000%">50/50</td></tr>
+<tr><th scope="row">Goal</th><td style="--success:37.000000%">37/100</td><td style="--success:57.000000%">57/100</td><td style="--success:60.000000%">60/100</td><td style="--success:88.000000%">44/50</td></tr>
+<tr><th scope="row">Long</th><td style="--success:13.000000%">13/100</td><td style="--success:37.000000%">37/100</td><td style="--success:43.000000%">43/100</td><td style="--success:88.000000%">44/50</td></tr>
+<tr class="split-average"><th scope="row">Overall</th><td style="--success:31.500000%">126/400 (31.5%)</td><td style="--success:58.750000%">235/400 (58.75%)</td><td style="--success:60.750000%">243/400 (60.75%)</td><td style="--success:94.000000%">188/200 (94%)</td></tr>
+</tbody></table>
+  </div>
+</section>
+<section aria-labelledby="analysis">
+  <header><h2 id="analysis">4. Analysis</h2></header>
+  <div class="subsection" aria-labelledby="turn-length">
+  <h3 id="turn-length">4.1 Length Analysis</h3>
+  <div class="matrix" role="region" aria-label="LIBERO per-turn token counts by model" tabindex="0">
+    <table class="baseline-table">
+      <caption><strong>Table 5.</strong> Tokens per turn are total tokens divided by model replies across successful and failed episodes. Output includes thinking. Qwen models use initial states 1–10 with xhigh effort and thinking history on. Astra uses seeds 20–24 with high effort and thinking history off.</caption>
+      <thead>
+        <tr><th scope="col">Model</th><th scope="col">Episodes</th><th scope="col">Turns / episode</th><th scope="col">Input tokens / turn</th><th scope="col">Output tokens / turn</th><th scope="col">Thinking / turn</th><th scope="col">Other output / turn</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Qwen3.8-Flash-Next</th><td>400</td><td>20.1</td><td>31,969</td><td>1,893</td><td>1,739</td><td>154</td></tr>
+        <tr><th scope="row">Qwen3.8-27B</th><td>400</td><td>16.7</td><td>38,989</td><td>3,338</td><td>3,167</td><td>171</td></tr>
+        <tr><th scope="row">Qwen3.8-27B + LIBERO SFT</th><td>400</td><td>19.6</td><td>33,871</td><td>2,005</td><td>1,851</td><td>154</td></tr>
+        <tr><th scope="row">Astra 6.2</th><td>200</td><td>7.6</td><td>10,517</td><td>81</td><td>18</td><td>62</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="result-note">After SFT, 27B used <strong>16.7 → 19.6 turns per episode</strong>. Shorter turns lowered total generation from <strong>55.6K to 39.2K tokens per episode (−29%)</strong>, while success rose from <strong>31.5% to 60.75%</strong>.</p>
+  <div class="matrix" role="region" aria-label="LIBERO turn length for successful and failed episodes" tabindex="0">
+    <table class="baseline-table">
+      <caption><strong>Table 6.</strong> LIBERO length by episode outcome. Each pair shows successful vs. failed episodes. Output includes thinking.</caption>
+      <thead>
+        <tr><th scope="col">Model</th><th scope="col">Episodes</th><th scope="col">Turns / episode</th><th scope="col">Output tokens / turn</th><th scope="col">Output tokens / episode</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Qwen3.8-Flash-Next</th><td>235 vs. 165</td><td>17.5 vs. 23.7</td><td>1,328 vs. 2,489</td><td>23.3K vs. 59.0K</td></tr>
+        <tr><th scope="row">Qwen3.8-27B</th><td>126 vs. 274</td><td>12.3 vs. 18.7</td><td>2,155 vs. 3,695</td><td>26.4K vs. 69.0K</td></tr>
+        <tr><th scope="row">Qwen3.8-27B + LIBERO SFT</th><td>243 vs. 157</td><td>16.6 vs. 24.2</td><td>1,351 vs. 2,700</td><td>22.4K vs. 65.3K</td></tr>
+      </tbody>
+    </table>
+  </div>
+  </div>
+  <div class="subsection" aria-labelledby="input-analysis">
+    <h3 id="input-analysis">4.2 Input Analysis</h3>
+    <pre class="input-template" aria-label="Simplified HexaShell request at turn three"><code>tools: python(code), finish(status, summary)      # sent once per request
+
+messages:
+  system: robot instructions
+  user: task card + two pinned start images
+
+  assistant: turn 1 thinking + tool call
+  tool: turn 1 execution result
+  user: turn 1 look() images, if available
+
+  assistant: turn 2 thinking + tool call
+  tool: turn 2 execution result
+  user: turn 2 look() images, if available
+
+  → generate turn 3</code></pre>
+    <p class="input-note"><strong>Each request carries one copy of the initial context.</strong> Assistant replies and tool feedback enter the same message history as they occur. Qwen retains prior thinking as text. Long tool results retain the first 10,000 and last 6,000 characters. This run drops the oldest unpinned images above 20 images or 10 MB of image data URIs, trimming toward 14 images and 7 MB. The two start images stay pinned. A late turn can therefore have a shorter prompt after image eviction.</p>
+    <figure class="pipeline-figure context-chart" aria-labelledby="context-composition-caption">
+      <div class="context-body">
+        <ul class="context-legend" aria-label="Input components">
+        <li><span class="context-swatch fixed"></span>Fixed prompt</li>
+        <li><span class="context-swatch thinking"></span>Prior thinking</li>
+        <li><span class="context-swatch actions"></span>Prior replies &amp; tool calls</li>
+        <li><span class="context-swatch feedback"></span>Tool feedback &amp; captions</li>
+        <li><span class="context-swatch images"></span>Images</li>
+        </ul>
+        <div class="context-group">
+          <h4>Object t4 · state 24</h4>
+        <div class="context-row">
+          <span class="context-turn">Turn 22</span>
+          <div class="context-track" role="img" aria-label="Turn 22. Fixed prompt: 8,102 tokens (27.7%) · Prior thinking: 11,123 tokens (38.0%) · Prior replies &amp; tool calls: 2,209 tokens (7.5%) · Tool feedback &amp; captions: 4,615 tokens (15.8%) · Images: 3,214 tokens (11.0%)">
+            <span class="context-segment fixed" style="--share:27.68684004%" title="Fixed prompt: 8,102 tokens (27.7%)"><span class="context-percent">27.7%</span></span><span class="context-segment thinking" style="--share:38.01045689%" title="Prior thinking: 11,123 tokens (38.0%)"><span class="context-percent">38.0%</span></span><span class="context-segment actions" style="--share:7.54878174%" title="Prior replies &amp; tool calls: 2,209 tokens (7.5%)"></span><span class="context-segment feedback" style="--share:15.77076855%" title="Tool feedback &amp; captions: 4,615 tokens (15.8%)"><span class="context-percent compact-percent">15.8%</span></span><span class="context-segment images" style="--share:10.98315279%" title="Images: 3,214 tokens (11.0%)"><span class="context-percent compact-percent">11.0%</span></span>
+          </div>
+          <span class="context-total">29,263</span>
+        </div>
+        <div class="context-row">
+          <span class="context-turn">Turn 23</span>
+          <div class="context-track" role="img" aria-label="Turn 23. Fixed prompt: 8,102 tokens (26.5%) · Prior thinking: 11,890 tokens (38.9%) · Prior replies &amp; tool calls: 2,385 tokens (7.8%) · Tool feedback &amp; captions: 4,952 tokens (16.2%) · Images: 3,214 tokens (10.5%)">
+            <span class="context-segment fixed" style="--share:26.52653636%" title="Fixed prompt: 8,102 tokens (26.5%)"><span class="context-percent">26.5%</span></span><span class="context-segment thinking" style="--share:38.92872344%" title="Prior thinking: 11,890 tokens (38.9%)"><span class="context-percent">38.9%</span></span><span class="context-segment actions" style="--share:7.80866320%" title="Prior replies &amp; tool calls: 2,385 tokens (7.8%)"></span><span class="context-segment feedback" style="--share:16.21320761%" title="Tool feedback &amp; captions: 4,952 tokens (16.2%)"><span class="context-percent compact-percent">16.2%</span></span><span class="context-segment images" style="--share:10.52286940%" title="Images: 3,214 tokens (10.5%)"><span class="context-percent compact-percent">10.5%</span></span>
+          </div>
+          <span class="context-total">30,543</span>
+        </div>
+        <div class="context-row">
+          <span class="context-turn">Turn 24</span>
+          <div class="context-track" role="img" aria-label="Turn 24. Fixed prompt: 8,102 tokens (25.4%) · Prior thinking: 12,750 tokens (40.0%) · Prior replies &amp; tool calls: 2,554 tokens (8.0%) · Tool feedback &amp; captions: 5,271 tokens (16.5%) · Images: 3,214 tokens (10.1%)">
+            <span class="context-segment fixed" style="--share:25.40528676%" title="Fixed prompt: 8,102 tokens (25.4%)"><span class="context-percent">25.4%</span></span><span class="context-segment thinking" style="--share:39.97993164%" title="Prior thinking: 12,750 tokens (40.0%)"><span class="context-percent">40.0%</span></span><span class="context-segment actions" style="--share:8.00852905%" title="Prior replies &amp; tool calls: 2,554 tokens (8.0%)"><span class="context-percent compact-percent">8.0%</span></span><span class="context-segment feedback" style="--share:16.52817409%" title="Tool feedback &amp; captions: 5,271 tokens (16.5%)"><span class="context-percent compact-percent">16.5%</span></span><span class="context-segment images" style="--share:10.07807845%" title="Images: 3,214 tokens (10.1%)"><span class="context-percent compact-percent">10.1%</span></span>
+          </div>
+          <span class="context-total">31,891</span>
+        </div>
+        </div>
+        <div class="context-group">
+          <h4>Spatial t9 · state 25</h4>
+        <div class="context-row">
+          <span class="context-turn">Turn 17</span>
+          <div class="context-track" role="img" aria-label="Turn 17. Fixed prompt: 8,110 tokens (15.9%) · Prior thinking: 31,900 tokens (62.5%) · Prior replies &amp; tool calls: 3,904 tokens (7.7%) · Tool feedback &amp; captions: 6,079 tokens (11.9%) · Images: 1,030 tokens (2.0%)">
+            <span class="context-segment fixed" style="--share:15.89479254%" title="Fixed prompt: 8,110 tokens (15.9%)"><span class="context-percent compact-percent">15.9%</span></span><span class="context-segment thinking" style="--share:62.52082394%" title="Prior thinking: 31,900 tokens (62.5%)"><span class="context-percent">62.5%</span></span><span class="context-segment actions" style="--share:7.65145131%" title="Prior replies &amp; tool calls: 3,904 tokens (7.7%)"></span><span class="context-segment feedback" style="--share:11.91423476%" title="Tool feedback &amp; captions: 6,079 tokens (11.9%)"><span class="context-percent compact-percent">11.9%</span></span><span class="context-segment images" style="--share:2.01869745%" title="Images: 1,030 tokens (2.0%)"></span>
+          </div>
+          <span class="context-total">51,023</span>
+        </div>
+        <div class="context-row">
+          <span class="context-turn">Turn 18</span>
+          <div class="context-track" role="img" aria-label="Turn 18. Fixed prompt: 8,110 tokens (15.4%) · Prior thinking: 33,092 tokens (63.0%) · Prior replies &amp; tool calls: 4,034 tokens (7.7%) · Tool feedback &amp; captions: 6,247 tokens (11.9%) · Images: 1,030 tokens (2.0%)">
+            <span class="context-segment fixed" style="--share:15.44379487%" title="Fixed prompt: 8,110 tokens (15.4%)"><span class="context-percent compact-percent">15.4%</span></span><span class="context-segment thinking" style="--share:63.01677680%" title="Prior thinking: 33,092 tokens (63.0%)"><span class="context-percent">63.0%</span></span><span class="context-segment actions" style="--share:7.68190734%" title="Prior replies &amp; tool calls: 4,034 tokens (7.7%)"></span><span class="context-segment feedback" style="--share:11.89610192%" title="Tool feedback &amp; captions: 6,247 tokens (11.9%)"><span class="context-percent compact-percent">11.9%</span></span><span class="context-segment images" style="--share:1.96141908%" title="Images: 1,030 tokens (2.0%)"></span>
+          </div>
+          <span class="context-total">52,513</span>
+        </div>
+        <div class="context-row">
+          <span class="context-turn">Turn 19</span>
+          <div class="context-track" role="img" aria-label="Turn 19. Fixed prompt: 8,110 tokens (14.0%) · Prior thinking: 38,120 tokens (65.9%) · Prior replies &amp; tool calls: 4,155 tokens (7.2%) · Tool feedback &amp; captions: 6,415 tokens (11.1%) · Images: 1,030 tokens (1.8%)">
+            <span class="context-segment fixed" style="--share:14.02386305%" title="Fixed prompt: 8,110 tokens (14.0%)"><span class="context-percent compact-percent">14.0%</span></span><span class="context-segment thinking" style="--share:65.91734394%" title="Prior thinking: 38,120 tokens (65.9%)"><span class="context-percent">65.9%</span></span><span class="context-segment actions" style="--share:7.18485215%" title="Prior replies &amp; tool calls: 4,155 tokens (7.2%)"></span><span class="context-segment feedback" style="--share:11.09285838%" title="Tool feedback &amp; captions: 6,415 tokens (11.1%)"><span class="context-percent compact-percent">11.1%</span></span><span class="context-segment images" style="--share:1.78108248%" title="Images: 1,030 tokens (1.8%)"></span>
+          </div>
+          <span class="context-total">57,830</span>
+        </div>
+        </div>
+      </div>
+      <figcaption id="context-composition-caption">Context composition <span>Flash-Next · last 3 calls per LIBERO episode · totals in input tokens</span></figcaption>
+    </figure>
+  </div>
+</section>
+</div>
+</body>
+</html>

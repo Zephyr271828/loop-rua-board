@@ -1,4 +1,6 @@
 [
   {"id": "board-guide", "title": "看板怎么用", "sub": "12-23 · 加 tab · HTML 动画示例", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["misc"], "file": "tabs/Zephyr271828/20261223-board-guide.html"},
-  {"id": "robodojo-data", "title": "RoboDojo 轨迹数据", "sub": "12-23 · 11.0 亿监督 token · 坏模式与清洗", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["data"], "file": "tabs/Zephyr271828/20261223-robodojo-data.html"}
+  {"id": "robodojo-data", "title": "RoboDojo 轨迹数据", "sub": "12-23 · 11.0 亿监督 token · 坏模式与清洗", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["data"], "file": "tabs/Zephyr271828/20261223-robodojo-data.html"},
+  {"id": "harness-model-day2", "title": "Harness × Model · Day 2", "sub": "12-03 · Shaoyi · RoboDojo 误差分析", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["harness"], "file": "tabs/Zephyr271828/20261203-harness-model-day2.html"},
+  {"id": "harness-model-day3", "title": "Harness × Model · Day 3", "sub": "12-09 · Shaoyi · RoboDojo 与 LIBERO", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["harness", "data", "inference"], "file": "tabs/Zephyr271828/20261209-harness-model-day3.html"}
 ]
