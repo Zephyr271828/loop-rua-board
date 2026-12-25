@@ -5,5 +5,6 @@
   {"id": "harness-model-day3", "title": "Harness × Model · Day 3", "sub": "12-09 · RoboDojo 与 LIBERO", "owner": "Zephyr271828", "name": "Yufeng", "author": "Shaoyi", "tags": ["harness", "data", "inference"], "file": "tabs/Zephyr271828/20261209-harness-model-day3.html"},
   {"id": "robodojo-sft", "title": "RoboDojo SFT", "sub": "12-24 · 0.8B 普通 SFT 与 AttnRes 对照", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["data", "model arch"], "file": "tabs/Zephyr271828/20261224-robodojo-sft.html"},
   {"id": "rtx-6000-inference", "title": "RTX 6000 Ada 推理", "sub": "12-24 · 延迟、吞吐与优化计划", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["inference"], "file": "tabs/Zephyr271828/20261224-rtx-6000-inference.html"},
-  {"id": "robodojo-errors", "title": "RoboDojo 错误模式", "sub": "12-25 · 0.8B 长轨迹与工具调用", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["harness", "data", "model arch"], "file": "tabs/Zephyr271828/20261225-robodojo-errors.html"}
+  {"id": "robodojo-errors", "title": "RoboDojo 错误模式", "sub": "12-25 · 0.8B 长轨迹与工具调用", "owner": "Zephyr271828", "name": "Yufeng", "tags": ["harness", "data", "model arch"], "file": "tabs/Zephyr271828/20261225-robodojo-errors.html"},
+  {"id": "loop-attnres-m0-m5", "title": "Loop + AttnRes on m0 and m5", "sub": "12-25 · m0 variants tie at 2B; a 5B run on a new mix", "owner": "Canyu-Zhang", "name": "Canyu", "tags": ["model arch", "data"], "file": "tabs/Canyu-Zhang/20261225-loop-attnres-m0-m5.html"}
 ]

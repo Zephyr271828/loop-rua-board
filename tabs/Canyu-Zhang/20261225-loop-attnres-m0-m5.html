@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop + AttnRes on m0 and m5</title>
+<link rel="stylesheet" href="../../assets/board.css">
+<style>
+.doc p {max-width:78ch}
+.doc table {font-variant-numeric:tabular-nums}
+.doc td.num {white-space:nowrap}
+.stamp {color:var(--muted);font:12px var(--f-mono)}
+figure {margin:0;border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:16px 18px}
+figcaption {font-weight:500;margin-bottom:6px}
+.legend {display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.legend i {display:inline-block;width:18px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:6px}
+.legend i.ref {border-top-color:var(--muted)}
+.legend i.dash {border-top-style:dashed}
+#val {display:block;width:100%;height:auto;overflow:visible}
+#val text {font:11px var(--f-mono);fill:var(--muted)}
+#val .grid {stroke:var(--rule);stroke-width:1}
+#val .line {fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#val .an {stroke:var(--muted)}
+#val .r1 {stroke:var(--accent);stroke-dasharray:5 4}
+#val .h5 {stroke:var(--accent)}
+#val .end {fill:var(--accent);stroke:var(--panel);stroke-width:2}
+#val .cross {stroke:var(--muted);stroke-width:1;opacity:0}
+#tip {position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 9px;font:12px var(--f-mono);color:var(--fg);opacity:0;white-space:nowrap}
+.chartwrap {position:relative}
+</style>
+</head>
+<body class="tab">
+<div class="doc">
+  <p class="stamp">Updated 2026-12-25</p>
+  <h1>Loop + AttnRes on m0, and a 5B run on a new mix</h1>
+  <p class="lede">On m0 at 2B tokens, no variant we tried beats plain attnres on the six-benchmark composite. Each one
+  is within about two paired standard errors of attnres (52.18). The reads barely depend on the token: fixing every
+  token's read to the average raises val loss by only .005, against .256 for Inkling 2 Mini on the same val set. A 5B
+  run on a new mix without repeated rows (m5) reached val .4190 at 3.9B tokens, below every 2B run's final .4257.</p>
+
+  <h2>Setup</h2>
+  <p>Every run starts from Qwen3.5-0.8B. Layers 6 to 17 run three loops, and each layer's input is an attention
+  residual: a learned read over the outputs of earlier blocks, as in LoopRes. Training uses the team's m0 mix with a
+  peak learning rate of 3e-5, about 0.49M tokens per step on two B200 GPUs, and stops at 2B tokens. Val loss is on
+  m0's 2,000 held-out rows. The composite is the mean of GSM8K, BFCL, HumanEval+, EmbSpatial, ERQA and MMMU-Pro under
+  the team's v4 evaluation protocol.</p>
+
+  <h2>Variants at 2B tokens on m0</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>run</th><th>what changes</th><th>val loss</th><th>composite</th><th>vs attnres (paired SE)</th></tr></thead>
+    <tbody>
+      <tr><td>attnres</td><td>control</td><td class="num">.4258</td><td class="num">52.18</td><td class="num">—</td></tr>
+      <tr><td>attnres + LoRA</td><td>per-loop LoRA (rank 64) on the loop layers</td><td class="num">.4247</td><td class="num">51.89</td><td class="num">−0.28 (0.56)</td></tr>
+      <tr><td>attnres + read-diversity loss</td><td>a training loss that asks each token's read to differ from the average read (explained below)</td><td class="num">.4262</td><td class="num">51.68</td><td class="num">−0.50 (0.53)</td></tr>
+      <tr><td>attnres + message</td><td>Inkling-style loop: attnres reads plus Inkling's message connection</td><td class="num">.4257</td><td class="num">50.94</td><td class="num">−1.23 (0.67)</td></tr>
+      <tr><td>attnres, half batch</td><td>16 sequences per step instead of 32, same tokens</td><td class="num">.4306</td><td class="num">50.80</td><td class="num">−1.37 (0.59)</td></tr>
+      <tr><td>loop-m0 (team run)</td><td>reference</td><td class="num">—</td><td class="num">53.01</td><td class="num">+0.83</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">The paired SE pairs the two runs question by question. Only the half-batch run is more than two SE
+  below attnres. Val loss differs by at most .0015 among the full-batch runs.</p>
+
+  <h2>How much the reads depend on the token</h2>
+  <p>A looped layer does not just take the previous layer's output. Its input is a weighted mix of earlier block
+  outputs: the prelude, the blocks of earlier loops and the current block. We call these weights the token's read.
+  Each token can have its own read, so a number could draw mostly on the prelude while a word draws on the last loop.
+  Inkling 2 Mini and two public looped models rely on this a lot (result table), and the question is whether ours
+  learn to.</p>
+  <p>The test works as follows at one read with three sources. Suppose two tokens read as in the table. We give both
+  the average read, keep everything else unchanged, and recompute val loss. Every read in every loop gets its own
+  average over all val tokens. If loss barely moves, the tokens were reading nearly the same mix and the model does
+  not use per-token choice. If it rises a lot, tokens pick different blocks and the model depends on it.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>source</th><th>token "cat"</th><th>token "3"</th><th>average, given to both</th></tr></thead>
+    <tbody>
+      <tr><td>prelude</td><td class="num">50%</td><td class="num">20%</td><td class="num">35%</td></tr>
+      <tr><td>loop 1</td><td class="num">30%</td><td class="num">60%</td><td class="num">45%</td></tr>
+      <tr><td>current block</td><td class="num">20%</td><td class="num">20%</td><td class="num">20%</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Two losses that ask tokens to read differently</h3>
+  <p><strong>Mutual-information loss.</strong> For each read, it takes the mean entropy of the tokens' reads minus the
+  entropy of their average read, divided by log n. Image tokens and the other tokens are scored separately. The loss
+  is lowest when every token reads a single source and each source is read equally often. We add it at weight 2.5 or
+  8. It pushes each token toward a one-source read, more than the language loss wants, and val loss rises.</p>
+  <p><strong>Read-diversity loss.</strong> It measures how far each token's read is from the average read: half the
+  sum of the absolute differences, averaged over tokens. In the example both tokens are 0.15 from the average. While
+  the distance is below a target of 0.05, the loss adds 0.05 times the shortfall. Above the target it adds nothing,
+  so it asks for some difference without forcing one-source reads. During training the distance rose from about .005
+  to .05 for image tokens and .04 for text tokens.</p>
+
+  <h3>Result</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>model</th><th>trained on</th><th>val loss</th><th>rise with averaged reads</th></tr></thead>
+    <tbody>
+      <tr><td>attnres</td><td>m0, 0.5B tokens</td><td class="num">.4761</td><td class="num">+.0031</td></tr>
+      <tr><td>attnres + mutual-information loss, weight 2.5</td><td>m0, 0.5B tokens</td><td class="num">.4822</td><td class="num">+.0061</td></tr>
+      <tr><td>attnres + mutual-information loss, weight 8</td><td>m0, 0.5B tokens</td><td class="num">.4927</td><td class="num">+.0130</td></tr>
+      <tr><td>attnres</td><td>m0, 2B tokens</td><td class="num">.4258</td><td class="num">+.0050</td></tr>
+      <tr><td>attnres + read-diversity loss</td><td>m0, 2B tokens</td><td class="num">.4262</td><td class="num">+.0076</td></tr>
+      <tr><td>attnres + message</td><td>m0, 2B tokens</td><td class="num">.4257</td><td class="num">+.0032</td></tr>
+      <tr><td>Inkling 2 Mini</td><td>—</td><td class="num">.7043</td><td class="num">+.2560</td></tr>
+      <tr><td>ARLoop-0.6B (public)</td><td>—</td><td class="num">—</td><td class="num">+.0654</td></tr>
+      <tr><td>LoopRes-Qwen3-1.7B (public)</td><td>—</td><td class="num">—</td><td class="num">+.1073</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">For attnres at 2B the rise is about 1% of its val loss (.005 of .426). For Inkling 2 Mini it is
+  36% (.256 of .704) and for LoopRes-1.7B 37% (.107 of .290). Our rows and Inkling use m0's val set. ARLoop is
+  measured on 121 other documents (401k tokens) and LoopRes on a slice of its own SFT data, so compare those two only
+  by order of magnitude. Inkling's dependence sits mostly after the loop: on wikitext, freezing only the six layers
+  after the loop and the final read costs +.127 of its +.210 total, while each loop adds only .003 to .006. Inside the
+  loop our models are close to that. attnres reads only inside the loop. attnres + message also reads after it, as
+  Inkling does, yet its whole rise is .0032. The mutual-information loss doubles or
+  quadruples the dependence but costs .006 to .017 val loss at 0.5B. The read-diversity loss raises it by half at 2B
+  with no change in val loss.</p>
+
+  <h2>m5: 5B tokens without repeated rows</h2>
+  <p>m0 holds about 2B tokens, so a 5B run on it would repeat rows. m5 keeps m0's four parts at m0's shares and fills
+  them with new rows. It has 7.02M rows and 5.0B training tokens, and no row appears twice.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>part</th><th>share</th><th>from m0</th><th>new</th><th>new rows from</th></tr></thead>
+    <tbody>
+      <tr><td>broad</td><td class="num">.32</td><td class="num">0.64B</td><td class="num">0.96B</td><td>FineVision rows not in m0</td></tr>
+      <tr><td>spatial</td><td class="num">.20</td><td class="num">0.28B</td><td class="num">0.72B</td><td>Molmo2-ER (SenseNova-SI, SAT, CLEVR) and Vlaser's spatial sets except Robo2VLM</td></tr>
+      <tr><td>text</td><td class="num">.28</td><td class="num">0.62B</td><td class="num">0.79B</td><td>FineVision rows and its 16 text subsets</td></tr>
+      <tr><td>reasoning</td><td class="num">.20</td><td class="num">0.35B</td><td class="num">0.65B</td><td>VisualWebInstruct QA (short) and MMFineReason up to 4,096 tokens (long); half of the reasoning tokens are long</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Val is m0's val, byte for byte. No val question appears in training, except generic prompts such as
+  "describe this image" that come with at least 50 different images. A new row is dropped if it matches a v4
+  benchmark question, image or long text span.</p>
+
+  <h2>5B runs</h2>
+  <figure>
+    <figcaption>Val loss on m0's val set against training tokens</figcaption>
+    <div class="legend"><span><i class="ref"></i>attnres, m0, 2B</span><span><i class="dash"></i>attnres + message, m0, 2B</span><span><i></i>attnres + message, m5, 5B (running)</span></div>
+    <div class="chartwrap"><svg id="val" viewBox="0 0 720 300" role="img" aria-label="Val loss against training tokens for three runs"></svg><div id="tip"></div></div>
+  </figure>
+  <p class="note">The 5B run decays its learning rate over 5B tokens, so at 2B tokens it is still at a high rate and
+  above the 2B runs (.4471 against .4257). At 3.9B tokens it reached .4190. The attnres 5B run on m5 is queued.
+  Both get the v4 evaluation when they finish.</p>
+
+  <h2>Data behind the chart</h2>
+  <div class="tbl"><table id="valtable">
+    <thead><tr><th>tokens</th><th>attnres, m0</th><th>attnres + message, m0</th><th>attnres + message, m5</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</div>
+<script>
+// Val loss by optimizer step, from the training logs. Tokens per step: 491,497 (2B runs on m0), 486,898 (m5 run).
+const runs = [
+  {key: "an", name: "attnres, m0", per: 491497, pts: [[250,.5204],[500,.5027],[750,.4866],[1018,.4761],[1250,.4747],[1500,.4649],[1750,.4590],[2035,.4531],[2250,.4480],[2500,.4436],[2750,.4377],[3000,.4342],[3250,.4307],[3500,.4281],[3750,.4265],[4000,.4248],[4071,.4258]]},
+  {key: "r1", name: "attnres + message, m0", per: 491497, pts: [[250,.5142],[500,.5005],[750,.4850],[1018,.4760],[1250,.4737],[1500,.4651],[1750,.4576],[2035,.4512],[2250,.4508],[2500,.4445],[2750,.4384],[3000,.4349],[3250,.4315],[3500,.4284],[3750,.4267],[4000,.4248],[4071,.4257]]},
+  {key: "h5", name: "attnres + message, m5", per: 486898, pts: [[250,.5160],[500,.5028],[750,.4919],[1028,.4880],[1250,.4818],[1500,.4780],[1750,.4751],[2054,.4698],[2250,.4655],[2500,.4635],[2750,.4603],[3000,.4596],[3250,.4557],[3500,.4543],[3750,.4507],[4108,.4471],[4250,.4450],[4500,.4422],[4750,.4402],[5000,.4394],[5250,.4373],[5500,.4345],[5750,.4323],[6000,.4304],[6250,.4289],[6500,.4273],[6750,.4261],[7000,.4245],[7250,.4223],[7500,.4211],[7750,.4200],[8000,.4190],[8250,.4178]]},
+];
+for (const r of runs) r.xy = r.pts.map(([s, v]) => [s * r.per / 1e9, v]);
+const svg = document.getElementById("val"), tip = document.getElementById("tip"), NS = "http://www.w3.org/2000/svg";
+const W = 720, H = 300, L = 48, R = 118, T = 10, B = 34, X1 = 5.2, Y0 = .41, Y1 = .53;
+const x = t => L + t / X1 * (W - L - R), y = v => T + (Y1 - v) / (Y1 - Y0) * (H - T - B);
+const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; svg.appendChild(e); return e; };
+for (let v = .42; v < Y1; v += .02) { el("line", {class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v)}); el("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end"}, v.toFixed(2).slice(1)); }
+for (let t = 0; t <= 5; t++) el("text", {x: x(t), y: H - 12, "text-anchor": "middle"}, t + "B");
+for (const r of runs) el("path", {class: "line " + r.key, d: r.xy.map(([t, v], i) => (i ? "L" : "M") + x(t).toFixed(1) + " " + y(v).toFixed(1)).join("")});
+const last = runs[2].xy.at(-1);
+el("circle", {class: "end", cx: x(last[0]), cy: y(last[1]), r: 4});
+el("text", {x: x(last[0]) + 8, y: y(last[1]) + 4}, last[1].toFixed(4).slice(1) + " at " + last[0].toFixed(1) + "B");
+const cross = el("line", {class: "cross", y1: T, y2: H - B});
+svg.addEventListener("mousemove", ev => {
+  const box = svg.getBoundingClientRect(), px = (ev.clientX - box.left) * W / box.width;
+  const t = (px - L) / (W - L - R) * X1;
+  if (t < 0 || t > X1) { cross.style.opacity = 0; tip.style.opacity = 0; return; }
+  const rows = runs.map(r => { const p = r.xy.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a); return Math.abs(p[0] - t) < .2 ? `${r.name}: ${p[1].toFixed(4).slice(1)} (${p[0].toFixed(2)}B)` : null; }).filter(Boolean);
+  if (!rows.length) { cross.style.opacity = 0; tip.style.opacity = 0; return; }
+  cross.setAttribute("x1", x(t)); cross.setAttribute("x2", x(t)); cross.style.opacity = .6;
+  tip.innerHTML = rows.join("<br>"); tip.style.opacity = 1;
+  const left = (ev.clientX - box.left) + 14;
+  tip.style.left = Math.min(left, box.width - tip.offsetWidth - 4) + "px"; tip.style.top = "8px";
+});
+svg.addEventListener("mouseleave", () => { cross.style.opacity = 0; tip.style.opacity = 0; });
+// The same numbers as a table, at the checkpoints every run shares.
+const body = document.querySelector("#valtable tbody");
+const near = (r, b) => { const p = r.xy.reduce((a, c) => Math.abs(c[0] - b) < Math.abs(a[0] - b) ? c : a); return Math.abs(p[0] - b) < .02 ? p[1].toFixed(4).slice(1) : "—"; };
+for (const b of [0.5, 1, 2, 3, 3.9]) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td class="num">${b}B</td>` + runs.map(r => `<td class="num">${near(r, b)}</td>`).join("");
+  body.appendChild(tr);
+}
+</script>
+</body>
+</html>
