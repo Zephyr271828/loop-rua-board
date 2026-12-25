@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoboDojo · 0.8B 错误模式</title>
+<link rel="stylesheet" href="../../assets/board.css">
+<style>
+.doc {grid-template-columns:minmax(0,1fr)}
+.doc p {max-width:77ch}
+.meta,.row,.legend,.switch {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.meta,.row {justify-content:space-between}
+.meta,.legend {font-size:13px;color:var(--muted)}
+.meta a {text-underline-offset:3px}
+figure {margin:0;padding:18px 20px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;display:grid;gap:14px;min-width:0}
+figcaption {font-weight:500}
+.legend span:before {content:"";display:inline-block;width:10px;height:10px;background:var(--swatch);border-radius:2px;margin-right:6px}
+.plain {--swatch:var(--good)}
+.loop {--swatch:var(--accent)}
+.ref {--swatch:var(--muted)}
+button {background:var(--panel);font:inherit;color:var(--fg);padding:6px 9px;border:1px solid var(--rule);border-radius:6px;cursor:pointer;max-width:100%}
+button {font-size:13px}
+button:hover:hover {border-color:var(--accent)}
+button:focus-visible:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.switch {gap:0}
+.switch button:first-child {border-radius:6px 0 0 6px}
+.switch button:last-child {border-radius:0 6px 6px 0}
+button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+#rates {display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.period {min-width:0}
+.plot {display:flex;align-items:flex-end;height:180px;border-bottom:1px solid var(--rule);background:repeating-linear-gradient(to top,transparent 0 calc(20% - 1px),var(--bg) calc(20% - 1px) 20%)}
+.bar {width:33.33%;position:relative}
+.bar i {display:block;margin:auto;width:60%;height:100%;background:var(--swatch);border-radius:3px 3px 0 0;min-height:1px}
+.bar b {position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:12px var(--f-mono);color:var(--swatch);padding-bottom:3px;white-space:nowrap}
+.period>span {display:block;text-align:center;font:13px var(--f-mono);padding-top:7px}
+.doc .note {font-size:13px}
+.doc .tbl {max-width:100%}
+.doc th,.doc td {font-variant-numeric:tabular-nums}
+.doc tr>*:not(:first-child) {text-align:right}
+.doc tbody th {white-space:normal;background:var(--panel);color:var(--fg);font-size:13px}
+.doc .highlight>* {background:var(--accent-soft);color:var(--accent);font-weight:500}
+.doc .methods {padding:12px 0 0;border-top:1px solid var(--rule)}
+.doc ol {gap:10px}
+@media(max-width:700px){
+ #rates {grid-template-columns:1fr 1fr;gap:16px 10px}
+ .plot {height:126px}
+ .bar b {font-size:11px}
+ figure {padding:14px 12px}
+ .doc th,.doc td {font-size:12px;padding:7px}
+ .doc h1 {font-size:25px}
+ .legend {font-size:12px;gap:6px 10px}
+
+}
+</style>
+</head>
+<body class="tab">
+<div class="doc">
+<div class="meta"><span>2026-12-25　·　RoboDojo / HexaShell 1.5.0</span><a href="../../index.html#robodojo-sft" target="_top">训练配方与评测结果 ↗</a></div>
+<h1>0.8B 在长任务中如何出错？</h1>
+<p class="lede">两组 0.8B 微调模型在大多数布局上都能调用测量工具，但很难持续写出可执行的 Python 代码。在同一批长轨迹中，从前 10 个代码单元到第 31–40 个，普通 SFT 的语法错误率从 <b>7.1% 升到 42.1%</b>，Loop + AttnRes 从 <b>5.5% 升到 46.9%</b>。</p>
+<figure>
+<figcaption class="row">语法错误随执行进度的变化
+<div class="switch" role="group" aria-label="图表单位"><button aria-pressed="true">错误率</button><button aria-pressed="false">错误数</button></div>
+</figcaption>
+<div class="legend"><span class="plain">0.8B 普通 SFT</span><span class="loop">0.8B Loop + AttnRes SFT</span><span class="ref">27B 原版</span></div>
+<div id="rates" aria-live="polite"></div>
+<p class="note">横轴为代码单元序号。固定三组都执行了至少 40 个单元的 42 个布局，每组每段共 420 个单元。错误包括 Python 语法、缩进和制表符错误。较早结束的轨迹未进入此图。</p>
+</figure>
+<p><b>出错后，下一段代码常常仍然报错。</b> 在全部 148 个共同布局上，普通 SFT 出现语法错误后，下一单元再次出错的比例为 73.1%（1,550/2,121），Loop + AttnRes 为 66.5%（1,398/2,103）。27B 为 0/13，样本很少。轨迹末尾的错误没有后继单元，不计入分母。</p>
+<h2>从调用测量工具到完成任务</h2>
+<p>四组各计划评测 54 个任务、每个任务 3 个 seed。剔除基础设施故障，按任务、seed、布局和仿真步数上限配对后，得到 <b>51 个任务、148 个共同布局、592 条轨迹</b>。下文的 27B 指未做本轮 SFT 的 Qwen3.8-27B。</p>
+<div class="tbl" tabindex="0" role="region" aria-label="四组模型在共同布局上的行为">
+<table>
+<thead><tr><th>每组 148 个布局</th><th>0.8B 原版</th><th>普通 SFT</th><th>Loop + AttnRes</th><th>27B 原版</th></tr></thead>
+<tbody>
+<tr><th scope="row">用过 measure</th><td>4</td><td>132</td><td>138</td><td>142</td></tr>
+<tr><th scope="row">仿真推进过</th><td>4</td><td>105</td><td>117</td><td>146</td></tr>
+<tr><th scope="row">操作过夹爪</th><td>2</td><td>45</td><td>61</td><td>143</td></tr>
+<tr><th scope="row">夹爪报告过夹持</th><td>0</td><td>35</td><td>46</td><td>127</td></tr>
+<tr class="highlight"><th scope="row">任务成功</th><td>0</td><td>10</td><td>18</td><td>63</td></tr>
+<tr><th scope="row">连续至少 3 个单元语法错误</th><td>112</td><td>131</td><td>107</td><td>0</td></tr>
+<tr><th scope="row">因未调用工具而结束</th><td>2</td><td>118</td><td>106</td><td>7</td></tr>
+<tr><th scope="row">对话轮数中位数</th><td>36</td><td>56</td><td>56</td><td>55</td></tr>
+<tr><th scope="row">仿真步数中位数</th><td>0</td><td>34.5</td><td>70.5</td><td>294</td></tr>
+</tbody></table></div>
+<p class="note">前七行统计出现过该行为的布局数，可以重叠。夹持信号无法确认是否抓对物体，仿真步数也包含等待和无效动作。</p>
+<p>在 27B 成功、Loop + AttnRes 失败的 47 个布局里，后者有 44 个调用过测量工具，22 个操作过夹爪，16 个出现过夹持信号。其中 39 个出现过连续语法错误（至少 3 次），35 个最终因未调用工具而结束。有 33 个布局同时出现这两种情况。</p>
+<h3>27B 花的轮数越多，小模型越难完成</h3>
+<div class="tbl" tabindex="0" role="region" aria-label="按 27B 完成任务的轮数分组">
+<table><thead><tr><th>27B 成功所需轮数</th><th>普通 SFT 成功</th><th>Loop + AttnRes 成功</th></tr></thead>
+<tbody>
+<tr><th scope="row">1–20</th><td>6 / 15</td><td>10 / 15</td></tr>
+<tr><th scope="row">21–40</th><td>3 / 28</td><td>4 / 28</td></tr>
+<tr><th scope="row">41–100</th><td>0 / 20</td><td>2 / 20</td></tr>
+</tbody></table></div>
+<p class="note">这里只看 27B 成功的 63 个布局。所需轮数是任务难度的近似指标，任务类型和布局也会影响结果。</p>
+<h2>为什么工具调用会中断？</h2>
+<p>模型没有返回工具调用时，HexaShell 会提醒它继续。累计三次提醒后，再次没有调用就以 <code>no_tool_call</code> 结束。最后一轮有时用完了输出预算，有时模型提前停止。</p>
+<div class="tbl" tabindex="0" role="region" aria-label="未调用工具而结束的轨迹">
+<table><thead><tr><th>0.8B 模型</th><th>共计</th><th>达到 16,384 token</th><th>返回 stop</th><th>首次提醒前已报语法错误</th></tr></thead>
+<tbody><tr><th scope="row">普通 SFT</th><td>118</td><td>36</td><td>82</td><td>105 / 118</td></tr>
+<tr><th scope="row">Loop + AttnRes</th><td>106</td><td>58</td><td>48</td><td>87 / 106</td></tr></tbody></table></div>
+<p>单纯增加输出预算无法覆盖提前停止的情况。多数轨迹在收到首次提醒前就已报过语法错误，排查时还应检查模型看到错误反馈后生成的下一步。</p>
+<h2>两个失败案例</h2>
+<figure>
+<figcaption>抓空之后，模型做了什么？</figcaption>
+<p class="note"><code>general_pickup</code> · 把棕色耳机抬高 10 cm</p>
+<p>两组 0.8B 微调模型和 27B 首次移动的目标位置只差几毫米。普通 SFT 多次操作夹爪，始终没有收到夹持信号。Loop + AttnRes 反复观察和调整，到很晚才尝试抓取，最终用完仿真步数。27B 第一次闭合夹爪未确认成功，重新定位后再次抓取，完成了任务。</p>
+<p><b>值得检查</b>　模型能否根据夹爪反馈判断抓空，并及时换一个抓取位置？</p>
+</figure>
+<figure>
+<figcaption>没有连续语法错误，为什么还是超时？</figcaption>
+<p class="note"><code>classify_objects</code> · 物体分类</p>
+<p>普通 SFT 因未调用工具而结束。Loop + AttnRes 没有连续语法错误，也多次收到夹持信号，但它反复查找和测量物体，直到用完轮数。27B 用更少的查找和测量完成了任务。</p>
+<p><b>值得检查</b>　模型放下物体后，能否确认物体状态、记住已完成的操作并切换到下一个目标？</p>
+</figure>
+<h2>训练和评测的对话模板有何不同？</h2>
+<p>四组请求都使用 HexaShell、SAM3、<code>xhigh</code> 和 16,384 个输出 token 的上限。但三组 0.8B 的首轮输入长度在 148 个布局上完全一致，27B 每次都多 38 个 token。逐 token 核对 5 个任务后，确认多出的内容是 <code>xhigh</code> 提示。抽查 40 个训练文件的首条样本也都包含这段提示。</p>
+<p>训练使用 Flash-Next 模板，0.8B 评测使用 Qwen3.5 自带模板，两者对历史推理内容的保留规则不同。第一次收到未调用工具的提醒后，下一轮输入长度相较前一轮的变化中位数如下。</p>
+<div class="tbl" tabindex="0" role="region" aria-label="首次提醒后的输入长度变化">
+<table><thead><tr><th>输入长度变化</th><th>普通 SFT</th><th>Loop + AttnRes</th><th>27B 原版</th></tr></thead>
+<tbody><tr><th scope="row">中位数（token）</th><td>−4,409</td><td>−4,165</td><td>+16,442</td></tr></tbody></table></div>
+<p class="note">各组触发提醒的情形不同。两组 0.8B 使用相同的评测模板，模板差异可能影响它们与 27B 的比较。目前尚未证明模板导致了长轨迹上的语法错误。</p>
+<h2>下一步怎么验证</h2>
+<ol>
+<li><b>模板对照已启动。</b>固定 AttnRes 检查点、采样和测试布局，只换成训练时的模板。抽查的 4 条新请求均包含 <code>xhigh</code> 提示。还需核对工具返回和提醒后的历史保留情况，并比较成功率、连续语法错误和工具调用中断的比例。</li>
+<li><b>让模型练习从错误中恢复。</b>在训练集上收集首次语法错误、未调用工具和抓空的状态，让教师示范修复。把错误和工具反馈保留为上下文，只监督通过验证的修复动作。测试轨迹不回灌训练。</li>
+<li><b>检查动作后的状态。</b>增加重新定位、放置后检查和切换子目标的片段，跟踪重试后是否真的推进仿真、夹住目标并完成任务。</li>
+</ol>
+<p class="note methods">依据 2026-12-25 的四组 RoboDojo 评测记录整理。每种训练仅跑一次，同一任务的多个 seed 可能相关。相较普通 SFT，Loop + AttnRes 同时改变了循环结构与残差机制，不能单独归因于 AttnRes。<a href="../../index.html#robodojo-sft" target="_top">查看配对检验和训练配方</a></p>
+<script>
+// 同一批 42 个布局，每段每组统计 420 个代码单元。列顺序同图例。
+const errorCounts = [[30,23,1],[73,80,2],[155,146,0],[177,197,1]];
+const names = ['普通 SFT','Loop + AttnRes','27B 原版'];
+const buttons=document.querySelectorAll('.switch button');
+function add(parent,tag,cls,text=''){
+ const e=document.createElement(tag);
+ e.className=cls; e.textContent=text; parent.append(e); return e;
+}
+function renderRates(counts){
+ const chart=document.querySelector('#rates');
+ chart.replaceChildren();
+ buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===counts)));
+ for(let start=0;start<40;start+=10){
+  const period=add(chart,'div','period'),plot=add(period,'div','plot');
+  const range=(start+1)+'–'+(start+10);
+  ['plain','loop','ref'].forEach((cls,i)=>{
+   const n=errorCounts[start/10][i], total=420;
+   const bar=add(plot,'div','bar '+cls);
+   bar.style.height=100*n/total/0.6+'%';
+   const tip=names[i]+' · '+range+' · '+n+'/'+total;
+   bar.title=tip;bar.setAttribute('role','img');bar.setAttribute('aria-label',tip);
+   if(n) add(bar,'i','');
+   add(bar,'b','',counts?n:(100*n/total).toFixed(1)+'%');
+  });
+  add(period,'span','',range);
+ }
+}
+buttons.forEach((b,i)=>b.onclick=()=>renderRates(i));
+renderRates(0);
+</script>
+</div>
+</body>
+</html>

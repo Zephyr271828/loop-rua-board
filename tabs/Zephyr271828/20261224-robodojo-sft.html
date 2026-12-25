@@ -67,6 +67,7 @@ button:focus-visible {outline:2px solid var(--accent)}
 </figure>
 <p>在共同布局上，Loop + AttnRes 在五个分组中都比普通 SFT 多完成了任务。差距最大的是 Memory，18 个布局中分别成功 6 个和 3 个。</p>
 <p class="note"><b>逐个布局比较</b>　两组都成功 5 个，只有 Loop + AttnRes 成功 13 个，只有普通 SFT 成功 5 个，均未成功 125 个。双侧精确 McNemar 检验 p = 0.096，差异未达到 5% 显著性水平。这次对照同时引入了循环结构和 AttnRes，无法区分两者各自的贡献。</p>
+<p><a href="../../index.html#robodojo-errors" target="_top">查看错误模式与案例分析 ↗</a></p>
 <h2>评测结果与进度</h2><div class="tbl" role="region" aria-label="各模型全部有效布局" tabindex="0"><table>
 <thead><tr><th scope="col">模型</th><th scope="col">训练方式</th><th scope="col" class="num">成功 / 有效</th><th scope="col" class="num">成功率</th><th scope="col" class="num">缺失布局</th></tr></thead>
 <tbody>
